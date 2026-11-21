@@ -35,18 +35,34 @@ SeguVer es una app Android nativa (Kotlin) que audita equipos contra incendios y
 
 ## 3. Arquitectura
 
-Una sola app, sin capas de más. Paquetes bajo `com.example.seguver`:
+**MVVM** (Model-View-ViewModel), el patrón que recomienda Android, sin capas de más:
+
+```
+View (Activity + layout XML)  →  observa el estado y envía acciones
+  ↓ ↑
+ViewModel                     →  guarda el estado de la pantalla (StateFlow); sobrevive a la rotación
+  ↓ ↑
+Model                         →  repositorios (Room + archivos) y lógica pura (conciliacion, procesamiento)
+```
+
+- **La View no decide nada.** Solo dibuja el estado y pasa los eventos (escanear QR, capturar) al `ViewModel`. Nada de lógica ni de acceso a Room en una `Activity`.
+- **El `ViewModel` no conoce la View.** No guarda referencias a `Activity`, `View` ni `Context` de actividad. Expone el estado con `StateFlow` y lanza el trabajo en `viewModelScope`.
+- **Dos repositorios, no uno por tabla.** `CatalogoRepositorio` (carga y lectura del catálogo) y `AuditoriaRepositorio` (auditorías, capturas y la transacción de conciliación). Los repositorios orquestan; las decisiones viven en `conciliacion` y `procesamiento`.
+- **Sin framework de inyección de dependencias.** La base de datos y los repositorios se crean una vez en una clase `Application` y los `ViewModel` los reciben con un `ViewModelProvider.Factory`. Hilt agrega anotaciones y generación de código que habría que explicar en la defensa sin aportar nada a esta escala.
+- **Vistas con XML**, como en la plantilla del proyecto. Pasar a Jetpack Compose es una decisión del equipo; si se toma, se toma para toda la app.
+
+Paquetes bajo `com.example.seguver`:
 
 | Paquete | Contenido |
 |---|---|
 | `datos` | Room: entidades, DAOs, `TypeConverter`s, base de datos y carga del catálogo desde `assets/seed/` |
-| `deteccion` | Carga del modelo TFLite y conversión de su salida a `Deteccion` |
+| `deteccion` | Carga del modelo TFLite y conversión de su salida a `Deteccion`; extracción de datos de la imagen (recorte de ROI, conversión a HSV/LAB, histogramas), con OpenCV si se usa |
 | `procesamiento` | Algoritmos clásicos: obstrucción, luz piloto, altura |
 | `conciliacion` | Inventario esperado vs. detectado → resultado de la inspección y hallazgos |
 | `reporte` | Generación del PDF con las fotos anotadas |
 | `ui` | Pantallas y `ViewModel`s |
 
-- **`procesamiento` y `conciliacion` son Kotlin puro**: reciben datos (recuadros, arreglos de píxeles, lecturas) y devuelven un resultado, sin depender de `Context`, la cámara ni Room. Así se prueban con tests unitarios en la JVM y se pueden cambiar en vivo sin riesgo.
+- **`procesamiento` y `conciliacion` son Kotlin puro**: reciben datos (recuadros, arreglos de píxeles, lecturas) y devuelven un resultado, sin depender de `Context`, la cámara, Room ni OpenCV. Así se prueban con tests unitarios en la JVM y se pueden cambiar en vivo sin riesgo. OpenCV usa librerías nativas que no cargan en un test de JVM (`UnsatisfiedLinkError`), así que sus llamadas viven en `deteccion`: ahí se extraen los valores (píxeles en HSV, histograma) y `procesamiento` solo decide con ellos.
 - **Umbrales en un solo lugar.** Todo valor límite (confianza mínima, IoU de obstrucción, rangos HSV, tolerancias de altura) vive en `procesamiento/Umbrales.kt`, con un comentario que diga de dónde salió el valor (la fila de la matriz de umbrales). Nunca un número suelto dentro de un algoritmo: en la defensa se pedirá cambiar un umbral, y tiene que estar en un único sitio.
 
 ---
@@ -78,7 +94,7 @@ Antes de decir que un cambio funciona, de hacer commit o de abrir un PR:
 ./gradlew test lint assembleDebug
 ```
 
-y confirmar que termina con `BUILD SUCCESSFUL`. Un cambio en `procesamiento` o `conciliacion` va con su test unitario; un cambio que toca la cámara o los sensores se prueba además en un teléfono real, en modo avión.
+y confirmar que termina con `BUILD SUCCESSFUL`. Un cambio que solo toca `docs/` o archivos `.md` no la necesita. Un cambio en `procesamiento` o `conciliacion` va con su test unitario; un cambio que toca la cámara o los sensores se prueba además en un teléfono real, en modo avión.
 
 ---
 

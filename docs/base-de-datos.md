@@ -53,7 +53,7 @@ erDiagram
         INTEGER fin "epoch ms, null si en curso"
         TEXT inspector
         TEXT estado "EN_CURSO | CERRADA"
-        TEXT pdf_path "null hasta generar"
+        TEXT ruta_pdf "null hasta generar"
     }
     inspeccion_punto {
         INTEGER id PK
@@ -69,7 +69,7 @@ erDiagram
         TEXT ruta_anotada "relativa a filesDir"
         REAL pitch
         REAL roll
-        INTEGER timestamp "epoch ms"
+        INTEGER fecha_hora "epoch ms"
     }
     deteccion {
         INTEGER id PK
@@ -96,8 +96,9 @@ erDiagram
 ## Notas
 
 - **Dos ejes.** `punto_control` (qué debe haber y dónde, fijo) y `auditoria` (cuándo se revisó). `inspeccion_punto` es el cruce de ambos y de ella cuelga todo lo observado.
-- **Inventario esperado vs. detectado.** `inventario_esperado` se precarga desde `assets/seed/catalogo.json`; `deteccion` es el inventario detectado (más obstáculos y señalización). La conciliación cuenta, por cada fila esperada, las detecciones cuya `clase.categoria` coincide: 0 de N → hallazgo `AUSENTE`; menos de N → `PARCIAL`.
+- **Inventario esperado vs. detectado.** `inventario_esperado` se carga desde `assets/seed/catalogo.json` (ver «Carga del catálogo»); `deteccion` es el inventario detectado (más obstáculos y señalización). Cómo se comparan está en «Conciliación».
 - **Sin duplicados.** La restricción única de `hallazgo` garantiza un solo hallazgo por equipo y tipo en cada inspección, aunque se tomen varias fotos.
+- **El punto debe coincidir.** `foto_referencia`, `deteccion` y `hallazgo` llegan al punto por dos caminos (su `punto_id` o su inspección, y su `inventario_esperado_id`), y la base no impide que apunten a puntos distintos. Lo garantiza el código: la carga del catálogo rechaza una foto cuyo `inventario_esperado` es de otro punto, y la conciliación solo enlaza detecciones y hallazgos con el inventario del punto inspeccionado. Ambos casos llevan su test.
 - **Fuera de la base.** `Categoria`, `ClaseDeteccion` y `ReglaHallazgo` son `enum` de Kotlin; la base guarda su `.name` como TEXT (nunca el ordinal). Las imágenes viven en disco y la base guarda rutas relativas.
 
 ## Fotos de referencia: por qué van en su propia tabla
@@ -112,18 +113,37 @@ Se separan de `punto_control` porque la relación es **uno a muchos**:
 
 Los archivos viven en `app/src/main/assets/referencias/` y la tabla guarda la ruta relativa. Pueden ser fotos escogidas del dataset de la Fase 1; `dataset/manifest.csv` las marca con `es_referencia` para mantener la trazabilidad, pero la app nunca lee la carpeta `dataset/`.
 
+## Conciliación
+
+Se ejecuta después de cada captura de un punto, sobre **todas** las capturas de su `inspeccion_punto`.
+
+1. **Cuántos se detectaron.** Para cada fila de `inventario_esperado` del punto, lo detectado es el **máximo de detecciones de esa categoría en una sola captura** (detecciones cuya `clase.categoria` coincide y con confianza ≥ el umbral). No se suman capturas: tres fotos del mismo extintor son un extintor, no tres.
+2. **Hallazgos de inventario.** Detectados = 0 → hallazgo `*_AUSENTE` (sin captura de evidencia). 0 < detectados < `cantidad` → hallazgo `*_INCOMPLETO` (evidencia: la captura con más detecciones). Detectados ≥ `cantidad` → ninguno.
+3. **Hallazgos de condición.** Sobre las detecciones de inventario se aplican las validaciones (obstrucción, señalización, altura, piloto, puerta del BIE, cerradura). Cada regla que falla crea su hallazgo con `valor_medido`, `umbral_aplicado` y la captura que lo evidencia.
+4. **Se recalcula, no se acumula.** En una misma transacción se borran los hallazgos de la inspección y se insertan los nuevos. Así, si una foto posterior encuentra el extintor que la anterior no vio, el `*_AUSENTE` desaparece. La restricción única sigue impidiendo duplicados dentro de un mismo cálculo.
+5. **Resultado.** Se deriva de los hallazgos (ver «Estados»).
+
 ## Estados
 
 | Tabla | Campo | Valores | Significado |
 |---|---|---|---|
-| `foto_referencia` | — | sin estado | Es catálogo de solo lectura: viene en el APK y no cambia durante una auditoría. Si un punto cambia (p. ej. se reubica el extintor), se reemplaza la foto en `assets/` y el catálogo en la siguiente versión. Lo único que la distingue es su alcance: **general** (`inventario_esperado_id` null) o **de equipo** (con valor). |
-| `auditoria` | `estado` | `EN_CURSO` | Se están revisando puntos; `fin` y `pdf_path` son null. |
-| | | `CERRADA` | El inspector la terminó; se rellenan `fin` y `pdf_path` y ya no admite inspecciones nuevas. |
-| `inspeccion_punto` | `resultado` | `CONFORME` | Todo el inventario esperado está presente y ninguna regla falla. |
-| | | `PARCIAL` | Falta parte del inventario (se detectó menos de `cantidad`) y nada más falla. |
-| | | `NO_CONFORME` | Falta por completo algún equipo o hay al menos un hallazgo (obstrucción, altura, piloto apagado…). |
+| `foto_referencia` | — | sin estado | Es catálogo de solo lectura: viene en el APK y no cambia durante una auditoría. Lo único que la distingue es su alcance: **general** (`inventario_esperado_id` null) o **de equipo** (con valor). Cómo se actualiza: «Carga del catálogo». |
+| `auditoria` | `estado` | `EN_CURSO` | Se están revisando puntos; `fin` y `ruta_pdf` son null. |
+| | | `CERRADA` | El inspector la terminó; se rellenan `fin` y `ruta_pdf` y ya no admite inspecciones nuevas. |
+| `inspeccion_punto` | `resultado` | `CONFORME` | La inspección no tiene hallazgos. |
+| | | `PARCIAL` | Todos sus hallazgos son de tipo `INCOMPLETO`: falta parte del inventario y nada más falla. |
+| | | `NO_CONFORME` | Tiene al menos un hallazgo de tipo `AUSENCIA` o `CONDICION`. |
 
-`resultado` se recalcula tras cada captura del punto, porque una foto nueva puede encontrar un equipo que la anterior no vio.
+`resultado` nunca se escribe a mano: se recalcula junto con los hallazgos tras cada captura (paso 4 de «Conciliación»).
+
+## Carga del catálogo
+
+`zona`, `punto_control`, `inventario_esperado` y `foto_referencia` se cargan desde `assets/seed/catalogo.json`, que lleva un campo `version` (entero).
+
+- Al abrir la app se compara `version` con la última cargada (guardada en `SharedPreferences`). Si es mayor, se vuelve a cargar el catálogo en una transacción y se guarda la nueva versión. Hay que subir `version` cada vez que se edita el JSON.
+- La recarga **actualiza por clave natural** y no borra: `zona` por `nombre`, `punto_control` por `codigo_qr` e `inventario_esperado` por `(punto, categoria)`. Así conservan su `id` y las auditorías anteriores siguen apuntando a ellos.
+- `foto_referencia` no la referencia ninguna otra tabla, así que se borra y se vuelve a insertar completa.
+- Quitar un punto o una categoría del JSON no los borra de la base, porque tienen historial. Si hace falta eliminarlos durante el desarrollo, se desinstala la app.
 
 ## Clases de detección (`ClaseDeteccion`) vs. categorías (`Categoria`)
 
@@ -178,4 +198,49 @@ enum class ClaseDeteccion(val categoria: Categoria?, val esObstaculo: Boolean = 
     MOBILIARIO(null, esObstaculo = true),
     VEHICULO(null, esObstaculo = true),
 }
+
+enum class EstadoAuditoria { EN_CURSO, CERRADA }
+
+enum class ResultadoInspeccion { CONFORME, PARCIAL, NO_CONFORME }
+
+enum class Criticidad { BAJA, MEDIA, ALTA, CRITICA }
+
+// Decide el resultado de la inspección: solo INCOMPLETO → PARCIAL; AUSENCIA o CONDICION → NO_CONFORME.
+enum class TipoHallazgo { AUSENCIA, INCOMPLETO, CONDICION }
+
+enum class ReglaHallazgo(
+    val categoria: Categoria,
+    val tipo: TipoHallazgo,
+    val descripcion: String,
+    val norma: String,
+    val articulo: String,
+    val criticidad: Criticidad,
+)
 ```
+
+Reglas propuestas (una por cada validación del alcance funcional, más ausencia e incompleto por categoría):
+
+| Código | Tipo | Descripción | Norma | Criticidad |
+|---|---|---|---|---|
+| `EXT_AUSENTE` | AUSENCIA | No hay extintor en su punto | COVENIN 1040 / NFPA 10 | ALTA |
+| `EXT_INCOMPLETO` | INCOMPLETO | Hay menos extintores de los esperados | COVENIN 1040 / NFPA 10 | MEDIA |
+| `EXT_OBSTRUIDO` | CONDICION | Acceso al extintor obstruido | COVENIN 1040 / NFPA 10 | ALTA |
+| `EXT_SIN_SENALIZACION` | CONDICION | Falta la señalización superior | COVENIN 1040 / NFPA 10 | MEDIA |
+| `EXT_ALTURA_FUERA_NORMA` | CONDICION | Extintor en el suelo o fuera del rango de altura | COVENIN 1040 / NFPA 10 | MEDIA |
+| `BIE_AUSENTE` | AUSENCIA | No hay gabinete BIE | NFPA 14 | ALTA |
+| `BIE_INCOMPLETO` | INCOMPLETO | Hay menos gabinetes de los esperados | NFPA 14 | MEDIA |
+| `BIE_OBSTRUIDO` | CONDICION | Gabinete bloqueado | NFPA 14 | ALTA |
+| `BIE_ABIERTO` | CONDICION | Puerta abierta o gabinete vacío | NFPA 14 | ALTA |
+| `ALARMA_AUSENTE` | AUSENCIA | No hay pulsador ni difusor | NFPA 72 | ALTA |
+| `ALARMA_INCOMPLETO` | INCOMPLETO | Hay menos dispositivos de los esperados | NFPA 72 | MEDIA |
+| `ALARMA_OBSTRUIDA` | CONDICION | Dispositivo no visible o no accesible | NFPA 72 | ALTA |
+| `LUZ_AUSENTE` | AUSENCIA | No hay luz de emergencia | NFPA 101 | MEDIA |
+| `LUZ_INCOMPLETO` | INCOMPLETO | Hay menos luminarias de las esperadas | NFPA 101 | BAJA |
+| `LUZ_PILOTO_APAGADO` | CONDICION | Indicador piloto de carga apagado | NFPA 101 | MEDIA |
+| `SALIDA_AUSENTE` | AUSENCIA | No se detecta la salida | COVENIN 810 / NFPA 101 | CRITICA |
+| `SALIDA_INCOMPLETO` | INCOMPLETO | Hay menos salidas de las esperadas | COVENIN 810 / NFPA 101 | ALTA |
+| `SALIDA_OBSTRUIDA` | CONDICION | Recorrido frontal con obstáculos | COVENIN 810 / NFPA 101 | CRITICA |
+| `SALIDA_SIN_SENALIZACION` | CONDICION | Falta el letrero de evacuación | COVENIN 810 / NFPA 101 | ALTA |
+| `SALIDA_CON_CERRADURA` | CONDICION | Cerradura o candado visible | COVENIN 810 / NFPA 101 | CRITICA |
+
+Las normas son las familias que cita el enunciado; la criticidad es una propuesta para discutir. **`articulo` se completa con el número exacto de la norma consultada antes de implementar.** Aquí no se citan artículos para no dar referencias sin verificar.
