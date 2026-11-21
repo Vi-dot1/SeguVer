@@ -109,7 +109,8 @@ y confirmar que termina con `BUILD SUCCESSFUL`. Un cambio que solo toca `docs/` 
 ## 8. Git
 
 - **Ramas** cortas desde `master`: `<tipo>/<descripcion>`, por ejemplo `feat/conciliacion-ausencias` o `fix/umbral-hsv-piloto`. Tipos: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`.
-- **No hacer push directo a `master`** salvo acuerdo entre ambos integrantes, y nunca `push --force` sobre una rama que use el otro.
+- **Todo cambio llega a `master` por PR.** Nunca se hace push ni merge directo a `master`: se sube la rama, se abre un PR hacia `master` y lo revisa y fusiona el otro integrante. Así ambos conocen todo el código, que es lo que evalúa la defensa. Nunca `push --force` sobre una rama que use el otro.
+- **PR** con título igual a un commit (imperativo, 50 caracteres o menos) y una descripción que diga qué cambia, por qué y cómo se verificó (el resultado de la sección 6, o "solo docs").
 - **Commits** en español, en imperativo, de 50 caracteres o menos y sin prefijo: `Agrega conciliación de inventario`, `Corrige rango HSV del piloto`. Nada de `cambios`, `fix` o `wip`. Añadir los archivos por nombre.
 - **Sin atribución de IA.** Ni `Co-Authored-By` de una herramienta de IA ni pies tipo "Generated with" en commits o PRs; si una herramienta los agrega por defecto, se quitan.
 - **Sin secretos ni datos personales** en commits y archivos versionados. Si el dataset supera ~100 MB, usar Git LFS en lugar de commitear las imágenes directamente.
