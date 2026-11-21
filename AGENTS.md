@@ -38,18 +38,18 @@ SeguVer es una app Android nativa (Kotlin) que audita equipos contra incendios y
 **MVVM** (Model-View-ViewModel), el patrón que recomienda Android, sin capas de más:
 
 ```
-View (Activity + layout XML)  →  observa el estado y envía acciones
+View (Jetpack Compose)        →  observa el estado y envía acciones
   ↓ ↑
 ViewModel                     →  guarda el estado de la pantalla (StateFlow); sobrevive a la rotación
   ↓ ↑
 Model                         →  repositorios (Room + archivos) y lógica pura (conciliacion, procesamiento)
 ```
 
-- **La View no decide nada.** Solo dibuja el estado y pasa los eventos (escanear QR, capturar) al `ViewModel`. Nada de lógica ni de acceso a Room en una `Activity`.
+- **La View no decide nada.** Los `@Composable` solo dibujan el estado y pasan los eventos (escanear QR, capturar) al `ViewModel`. Nada de lógica ni de acceso a Room dentro de un composable o de la `Activity`.
 - **El `ViewModel` no conoce la View.** No guarda referencias a `Activity`, `View` ni `Context` de actividad. Expone el estado con `StateFlow` y lanza el trabajo en `viewModelScope`.
 - **Dos repositorios, no uno por tabla.** `CatalogoRepositorio` (carga y lectura del catálogo) y `AuditoriaRepositorio` (auditorías, capturas y la transacción de conciliación). Los repositorios orquestan; las decisiones viven en `conciliacion` y `procesamiento`.
 - **Sin framework de inyección de dependencias.** La base de datos y los repositorios se crean una vez en una clase `Application` y los `ViewModel` los reciben con un `ViewModelProvider.Factory`. Hilt agrega anotaciones y generación de código que habría que explicar en la defensa sin aportar nada a esta escala.
-- **Vistas con XML**, como en la plantilla del proyecto. Pasar a Jetpack Compose es una decisión del equipo; si se toma, se toma para toda la app.
+- **Interfaz con Jetpack Compose**, en toda la app, sin layouts XML. Una sola `Activity` aloja la navegación entre pantallas. Los composables leen el estado con `collectAsStateWithLifecycle()` y reciben los eventos como lambdas (`onCapturar: () -> Unit`), lo que los mantiene sin estado propio y fáciles de previsualizar con `@Preview`. La vista de la cámara (CameraX `PreviewView`) se inserta con `AndroidView`.
 
 Paquetes bajo `com.example.seguver`:
 
