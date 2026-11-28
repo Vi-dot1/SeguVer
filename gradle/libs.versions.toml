@@ -12,6 +12,8 @@ composeBom = "2026.02.01"
 lifecycle = "2.11.0"
 navigationCompose = "2.10.2"
 room = "2.8.5"
+# 4.x y no 5.x: OpenCV 5 cambió el módulo DNN y casi todos los ejemplos de YOLO son de la 4.
+opencv = "4.14.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -30,6 +32,7 @@ androidx-navigation-compose = { group = "androidx.navigation", name = "navigatio
 androidx-room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 androidx-room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 androidx-room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
+opencv = { group = "org.opencv", name = "opencv", version.ref = "opencv" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
