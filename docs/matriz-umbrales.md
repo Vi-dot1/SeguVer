@@ -1,0 +1,41 @@
+# Matriz de umbrales
+
+Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` con su justificación. Un cambio en `Umbrales.kt` actualiza esta tabla en el mismo commit (`AGENTS.md` §7).
+
+**Provisional** = valor de partida sin medir todavía; hay que reemplazarlo con capturas reales y anotar aquí cómo se obtuvo.
+
+## Detección (YOLOv8)
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `CONFIANZA_MIN` | 0.5 | Con 50 % de seguridad mínima se detectan equipos en ángulos menos ideales; es el estándar habitual. | — |
+| `NMS_IOU` | 0.45 | Dos recuadros de la misma clase con IoU mayor son el mismo objeto. Valor por defecto de Ultralytics. El NMS es por clase, para que un obstáculo no suprima al equipo que tapa. | — |
+| `TAMANO_ENTRADA` | 512 | Debe ser igual al `imgsz` del entrenamiento (dataset de 512×512). Con 448×256 el modelo fallaba (ver bitácora). | — |
+
+## Obstrucción por proporción
+
+`Prop = ancho / alto` del recuadro. `TL = (Prop_esperado − Prop_obtenido) / Prop_esperado` se guarda en `deteccion_modelo.desviacion_tl`; su signo dice qué lado se tapó (positivo: falta ancho; negativo: falta alto). La decisión usa `visibilidad = min(Pobt, Pesp) / max(Pobt, Pesp)`, que queda entre 0 y 1 en ambas direcciones.
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `VISIBILIDAD_MIN` | 0.65 | Tolerancia geométrica: por debajo de 65 % visible el equipo se considera obstruido. | — |
+| `PROP_ESPERADA_EXTINTOR` | 0.35 | **Provisional** (extintor típico de 6 kg). Medir como promedio de `ancho/alto` en fotos frontales del dataset. | — |
+
+## Luz piloto (HSV)
+
+En OpenCV, H va de 0 a 179 y S, V de 0 a 255.
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `PILOTO_HSV_MIN` / `PILOTO_HSV_MAX` | (40, 80, 150) – (85, 255, 255) | **Provisional**, rango de un piloto verde. Ajustar con fotos del piloto encendido y apagado. | — |
+| `PILOTO_FRACCION_MIN` | 0.05 | **Provisional**. Elegir entre la `fraccionEnRango` del grupo apagado y la del encendido (10–20 fotos de cada uno). | — |
+
+## Detección de pasos (PDR)
+
+Valores del documento del proyecto; se mueven a `Umbrales.kt` cuando se implemente el PDR.
+
+| Parámetro | Valor | Justificación |
+|---|---|---|
+| Distancia de paso | 0.72 m | Generalización del paso de una persona (normalmente entre 0.62 y 0.82 m). |
+| Rango de sensibilidad | 9.5 – 11 | Lo bastante alto para detectar movimiento y lo bastante bajo para no captar movimientos bruscos de la mano. |
+| Tiempo por paso | 750 ms | El promedio es 0.6 s, pero en pruebas resultó más fiable 0.75 s. |
