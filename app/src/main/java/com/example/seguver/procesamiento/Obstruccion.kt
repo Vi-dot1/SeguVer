@@ -62,4 +62,14 @@ object Obstruccion {
         return (mayorFraccionCubierta(equipo = equipo, detecciones ) > Umbrales.FRACCION_CUBIERTA_MAX)
 
     }
+
+    /**
+     * Junta los dos métodos: el equipo está obstruido si su recuadro salió recortado (proporción)
+     * o si un obstáculo detectado lo tapa. Las clases sin proporción esperada solo usan el segundo.
+     */
+    fun estaObstruidoEnCaptura(equipo: Deteccion, detecciones: List<Deteccion>): Boolean {
+        val esperada = propEsperada(equipo.clase)
+        val recortado = esperada != null && estaObstruido(equipo.recuadro, esperada)
+        return recortado || estaTapadoPorObstaculo(equipo.recuadro, detecciones)
+    }
 }
