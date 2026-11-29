@@ -27,6 +27,13 @@ object Umbrales {
     // reemplazar por el promedio medido en fotos frontales del dataset y anotarlo en la matriz.
     const val PROP_ESPERADA_EXTINTOR = 0.35
 
+    // --- Obstrucción por intersección de áreas ---
+
+    // Parte del equipo que un obstáculo puede tapar antes de considerarlo obstruido. Provisional:
+    // ajustar con capturas del campus y anotarlo en la matriz. Se usa intersección / área del equipo
+    // y no IoU, porque un obstáculo grande sobre un equipo chico da IoU bajo aunque lo tape entero.
+    const val FRACCION_CUBIERTA_MAX = 0.25
+
     // --- Luz piloto (HSV) ---
 
     // En OpenCV, H va de 0 a 179 (no 0 a 360) y S, V de 0 a 255. Rango provisional para un piloto verde:

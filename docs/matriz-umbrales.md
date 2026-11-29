@@ -21,6 +21,14 @@ Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` 
 | `VISIBILIDAD_MIN` | 0.65 | Tolerancia geométrica: por debajo de 65 % visible el equipo se considera obstruido. | — |
 | `PROP_ESPERADA_EXTINTOR` | 0.35 | **Provisional** (extintor típico de 6 kg). Medir como promedio de `ancho/alto` en fotos frontales del dataset. | — |
 
+## Obstrucción por intersección de áreas
+
+`fraccionCubierta = intersección / área del equipo`: qué parte del equipo tapa un obstáculo detectado. Se prefiere al IoU (`intersección / unión`) porque el IoU mide cuánto se parecen dos recuadros: una caja grande que tapa entero un extintor chico da un IoU bajo (test `cajaGrandeTapaTodoAunqueIouSeaBajo`).
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `FRACCION_CUBIERTA_MAX` | 0.25 | **Provisional**. Elegir con capturas del campus de equipos libres y tapados. | — |
+
 ## Luz piloto (HSV)
 
 En OpenCV, H va de 0 a 179 y S, V de 0 a 255.

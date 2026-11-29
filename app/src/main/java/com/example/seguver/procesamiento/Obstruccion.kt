@@ -9,25 +9,44 @@ import com.example.seguver.deteccion.Recuadro
  */
 object Obstruccion {
 
-    /** ancho/alto del equipo completo y de frente, o null si la clase no se valida por proporción. */
+    //ancho/alto del equipo completo y de frente, o null si la clase no se valida por proporción.
     fun propEsperada(clase: ClaseDeteccion): Double? = when (clase) {
         ClaseDeteccion.EXTINTOR -> Umbrales.PROP_ESPERADA_EXTINTOR
         else -> null
     }
-
-    /** Prop(A) = ancho / largo (nota de la matriz de umbrales del proyecto). */
     fun proporcion(r: Recuadro): Double = r.ancho / r.alto
 
-    /** TL = (Prop_esperado − Prop_obtenido) / Prop_esperado. Es el valor de deteccion_modelo.desviacion_tl. */
     fun desviacionTl(obtenida: Double, esperada: Double): Double = (esperada - obtenida) / esperada
 
-    /**
-     * Fracción visible, entre 0 y 1. Se usa min/max porque la proporción se mueve en sentido contrario
-     * según qué se tape: tapar un costado la baja y tapar abajo la sube. Ambos casos deben contar.
-     */
     fun visibilidad(obtenida: Double, esperada: Double): Double =
         minOf(obtenida, esperada) / maxOf(obtenida, esperada)
 
     fun estaObstruido(r: Recuadro, propEsperada: Double): Boolean =
         visibilidad(proporcion(r), propEsperada) < Umbrales.VISIBILIDAD_MIN
+
+    fun interseccion(a: Recuadro, b: Recuadro): Double{
+        val ix1 = maxOf(a.x1, b.x1)
+        val iy1 = maxOf(a.y1, b.y1)
+        val ix2 = minOf(a.x2, b.x2)
+        val iy2 = minOf(a.y2, b.y2)
+
+        val ancho = maxOf(0.0, ix2 - ix1)
+        val alto = maxOf(0.0, iy2 - iy1)
+
+        return ancho * alto
+    }
+
+    fun iou(a: Recuadro, b: Recuadro): Double{
+        val areaA = a.ancho * a.alto
+        val areaB = b.ancho * b.alto
+
+        val interseccion = interseccion(a,b)
+        val union = areaA + areaB - interseccion
+
+        return  interseccion/union
+    }
+
+    fun fraccionCubierta(equipo: Recuadro, obstaculo: Recuadro): Double{
+        return interseccion(equipo, obstaculo) / (equipo.ancho * equipo.alto)
+    }
 }
