@@ -1,30 +1,46 @@
 package com.example.seguver.deteccion
 
 import android.graphics.Bitmap
-import com.example.seguver.procesamiento.Umbrales
 import org.opencv.core.Core
 import org.opencv.core.Mat
 import org.opencv.core.Rect
 import org.opencv.core.Scalar
 import org.opencv.imgproc.Imgproc
 
-/** fraccionEnRango: parte de la ROI con el color del piloto (0..1). brilloMedio: V medio de HSV (0..255). */
 data class MedidaColor(val fraccionEnRango: Double, val brilloMedio: Double)
 
-/** Mide el color de una región de la foto. Solo extrae números; la decisión está en procesamiento.LuzPiloto. */
+/** Mide qué parte de una región de la foto cae en un rango HSV. Quien llama decide qué rango y qué significa. */
 object ColorRoi {
 
-    fun medir(bitmap: Bitmap, recuadro: Recuadro): MedidaColor {
-        val rgb = bitmap.aMatRgb()
-        val roi = Mat(rgb, rectDentroDeImagen(recuadro, bitmap.width, bitmap.height)) // vista, no copia
+    /** Fraccion de pixeles de la mascara que cayeron en el rango HSV (0.0 = ninguno, 1.0 = todos) */
+    private fun fraccionEnRango(mascara: Mat): Double {
+        val pixelesEnRango: Int = Core.countNonZero(mascara)
+        val pixelesTotales: Int = mascara.rows() * mascara.cols()
+        // toDouble(): Int / Int es división entera y daría 0.
+        return pixelesEnRango.toDouble() / pixelesTotales
+    }
+
+    private fun rectDentroDeImagen(r: Recuadro, ancho: Int, alto: Int): Rect {
+        val x1 = r.x1.toInt().coerceIn(0, ancho - 1)
+        val y1 = r.y1.toInt().coerceIn(0, alto - 1)
+        val x2 = r.x2.toInt().coerceIn(x1 + 1, ancho)
+        val y2 = r.y2.toInt().coerceIn(y1 + 1, alto)
+        return Rect(x1, y1, x2 - x1, y2 - y1)
+    }
+
+    fun medir(bitmap: Bitmap, recuadro: Recuadro, hsvMin: DoubleArray, hsvMax: DoubleArray): MedidaColor {
+        val rgb: Mat = bitmap.aMatRgb()
+        val roi = Mat(rgb, rectDentroDeImagen(recuadro, bitmap.width, bitmap.height))
         val hsv = Mat()
         val mascara = Mat()
         try {
+
             Imgproc.cvtColor(roi, hsv, Imgproc.COLOR_RGB2HSV)
-            // Un piloto rojo necesitaría dos rangos (H 0-10 y 170-179) unidos con Core.bitwise_or.
-            Core.inRange(hsv, Scalar(Umbrales.PILOTO_HSV_MIN), Scalar(Umbrales.PILOTO_HSV_MAX), mascara)
-            val fraccion = Core.countNonZero(mascara).toDouble() / (roi.rows() * roi.cols())
-            val brillo = Core.mean(hsv).`val`[2] // canal 2 = V
+
+            Core.inRange(hsv, Scalar(hsvMin), Scalar(hsvMax), mascara)
+
+            val fraccion: Double = fraccionEnRango(mascara)
+            val brillo: Double = Core.mean(hsv).`val`[2] //
             return MedidaColor(fraccion, brillo)
         } finally {
             mascara.release()
@@ -34,12 +50,4 @@ object ColorRoi {
         }
     }
 
-    /** Un recuadro de YOLO puede salirse unos píxeles de la imagen, y OpenCV falla si la ROI se sale. */
-    private fun rectDentroDeImagen(r: Recuadro, ancho: Int, alto: Int): Rect {
-        val x1 = r.x1.toInt().coerceIn(0, ancho - 1)
-        val y1 = r.y1.toInt().coerceIn(0, alto - 1)
-        val x2 = r.x2.toInt().coerceIn(x1 + 1, ancho)
-        val y2 = r.y2.toInt().coerceIn(y1 + 1, alto)
-        return Rect(x1, y1, x2 - x1, y2 - y1)
-    }
 }
