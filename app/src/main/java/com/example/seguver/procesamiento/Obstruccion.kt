@@ -1,6 +1,7 @@
 package com.example.seguver.procesamiento
 
 import com.example.seguver.datos.ClaseDeteccion
+import com.example.seguver.deteccion.Deteccion
 import com.example.seguver.deteccion.Recuadro
 
 /**
@@ -48,5 +49,17 @@ object Obstruccion {
 
     fun fraccionCubierta(equipo: Recuadro, obstaculo: Recuadro): Double{
         return interseccion(equipo, obstaculo) / (equipo.ancho * equipo.alto)
+    }
+
+    fun mayorFraccionCubierta(equipo: Recuadro, detecciones: List<Deteccion>): Double
+    {
+       return detecciones.filter { it.clase.esObstaculo }.map { fraccionCubierta(equipo, it.recuadro) }
+            .maxOrNull()?: 0.0
+    }
+
+    fun estaTapadoPorObstaculo(equipo: Recuadro, detecciones: List<Deteccion>): Boolean
+    {
+        return (mayorFraccionCubierta(equipo = equipo, detecciones ) > Umbrales.FRACCION_CUBIERTA_MAX)
+
     }
 }

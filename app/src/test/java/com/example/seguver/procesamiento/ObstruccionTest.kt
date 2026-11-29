@@ -1,6 +1,7 @@
 package com.example.seguver.procesamiento
 
 import com.example.seguver.datos.ClaseDeteccion
+import com.example.seguver.deteccion.Deteccion
 import com.example.seguver.deteccion.Recuadro
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -76,5 +77,36 @@ class ObstruccionTest {
         val cajaGrande = Recuadro(-100.0, -100.0, 200.0, 300.0)
         assertEquals(1.0, Obstruccion.fraccionCubierta(extintor, cajaGrande), 1e-9)
         assertTrue(Obstruccion.iou(extintor, cajaGrande) < 0.1)
+    }
+
+    // --- Regla de obstrucción por obstáculos ---
+
+    private fun det(clase: ClaseDeteccion, r: Recuadro) = Deteccion(clase, 0.9f, r)
+
+    @Test
+    fun sinObstaculosNoEstaTapado() {
+        assertEquals(0.0, Obstruccion.mayorFraccionCubierta(extintor, emptyList()), 1e-9)
+        assertFalse(Obstruccion.estaTapadoPorObstaculo(extintor, emptyList()))
+    }
+
+    @Test
+    fun ignoraLasClasesQueNoSonObstaculo() {
+        // Un letrero encima del extintor no lo obstruye.
+        val letrero = det(ClaseDeteccion.SENAL_EXTINTOR, extintor)
+        assertFalse(Obstruccion.estaTapadoPorObstaculo(extintor, listOf(letrero)))
+    }
+
+    @Test
+    fun tomaElObstaculoQueMasTapa() {
+        val cajaChica = det(ClaseDeteccion.CAJA, Recuadro(0.0, 90.0, 40.0, 100.0)) // tapa 10 %
+        val silla = det(ClaseDeteccion.MOBILIARIO, Recuadro(0.0, 60.0, 40.0, 100.0)) // tapa 40 %
+        assertEquals(0.40, Obstruccion.mayorFraccionCubierta(extintor, listOf(cajaChica, silla)), 1e-9)
+        assertTrue(Obstruccion.estaTapadoPorObstaculo(extintor, listOf(cajaChica, silla)))
+    }
+
+    @Test
+    fun pocoTapadoPorObstaculoNoEstaObstruido() {
+        val cajaChica = det(ClaseDeteccion.CAJA, Recuadro(0.0, 90.0, 40.0, 100.0)) // tapa 10 %
+        assertFalse(Obstruccion.estaTapadoPorObstaculo(extintor, listOf(cajaChica)))
     }
 }
