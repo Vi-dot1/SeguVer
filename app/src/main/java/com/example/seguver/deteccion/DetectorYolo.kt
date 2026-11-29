@@ -15,19 +15,11 @@ import org.opencv.dnn.Dnn
 import org.opencv.dnn.Net
 import java.io.File
 
-/**
- * Ejecuta el modelo YOLOv8 exportado a ONNX con el módulo DNN de OpenCV.
- * Crear una sola vez (cargar el modelo es lento) y llamar a [detectar] fuera del hilo principal.
- *
- * Necesita en assets/modelo/:
- * - seguver.onnx: `yolo export model=best.pt format=onnx imgsz=512 opset=12 simplify=True dynamic=False`
- * - etiquetas.txt: un nombre por línea, en el orden de `names` de data.yaml, escrito como en [ClaseDeteccion].
- */
+
 class DetectorYolo(context: Context) {
 
     private val red: Net = Dnn.readNetFromONNX(copiarAsset(context, RUTA_MODELO).absolutePath)
-
-    // null = etiqueta que no existe en el enum: esa detección se descarta (AGENTS.md §4).
+    // null = etiqueta que no existe en el enum: esa detección se descarta.
     private val clases: List<ClaseDeteccion?> =
         context.assets.open(RUTA_ETIQUETAS).bufferedReader().readLines()
             .filter { it.isNotBlank() }
@@ -36,9 +28,11 @@ class DetectorYolo(context: Context) {
     fun detectar(bitmap: Bitmap): List<Deteccion> {
         val lado = Umbrales.TAMANO_ENTRADA.toDouble()
         val rgb = bitmap.aMatRgb()
-        // Escala los píxeles a 0..1 y estira la imagen a lado x lado. swapRB=false porque rgb ya está en RGB.
-        val blob = Dnn.blobFromImage(rgb, 1.0 / 255, Size(lado, lado), Scalar(0.0, 0.0, 0.0), false, false)
+
+        val blob = Dnn.blobFromImage(rgb, 1.0 / 255, Size(lado, lado),
+            Scalar(0.0, 0.0, 0.0), false, false)
         rgb.release()
+
         try {
             red.setInput(blob)
             val salida = red.forward()
@@ -52,14 +46,11 @@ class DetectorYolo(context: Context) {
         }
     }
 
-    /**
-     * La salida de YOLOv8 tiene forma [1, 4 + nc, N]: para cada ancla a, los campos cx, cy, w, h
-     * (en píxeles de la entrada) y luego un puntaje por clase. No hay "objectness": la confianza es
-     * el puntaje más alto. Los datos van campo por campo, así que el campo c del ancla a es datos[c * N + a].
-     */
     private fun leerSalida(salida: Mat, escalaX: Double, escalaY: Double): List<Deteccion> {
-        val campos = salida.size(1)
-        val anclas = salida.size(2)
+        // 0: Cuantas fotos se procesaron, siempre es 1
+        val campos = salida.size(1) //1: Cuantos campos hay(ancho,alto, es un exintor?, es una señal de exintor..etc)
+        val anclas = salida.size(2) //2: Cuantas columnas (candidatos posibles sobre que es la foto)
+
         val datos = FloatArray(campos * anclas)
         val plano = salida.reshape(1, campos)
         plano.get(0, 0, datos)
@@ -70,6 +61,8 @@ class DetectorYolo(context: Context) {
         val indicesClase = mutableListOf<Int>()
 
         for (a in 0 until anclas) {
+
+            //Primero obtiene el puntuaje sobre que puede ser antes de calcular las medidas del objeto(0.91,0.5...)
             val (clase, puntaje) = mejorClase(datos, campos, anclas, a)
             if (puntaje < Umbrales.CONFIANZA_MIN) continue
             val cx = datos[0 * anclas + a]
@@ -85,7 +78,6 @@ class DetectorYolo(context: Context) {
         return nmsPorClase(recuadros, puntajes, indicesClase).mapNotNull { i ->
             val clase = clases.getOrNull(indicesClase[i]) ?: return@mapNotNull null
             val r = recuadros[i]
-            // De píxeles de la entrada (lado x lado) a píxeles de la foto original.
             val recuadro = Recuadro(
                 x1 = r.x * escalaX,
                 y1 = r.y * escalaY,
@@ -96,24 +88,22 @@ class DetectorYolo(context: Context) {
         }
     }
 
-    /** Índice y puntaje de la clase con mayor puntaje para el ancla [a]. */
     private fun mejorClase(datos: FloatArray, campos: Int, anclas: Int, a: Int): Pair<Int, Float> {
         var mejor = 0
         var puntaje = datos[4 * anclas + a]
+
         for (c in 1 until campos - 4) {
-            val p = datos[(4 + c) * anclas + a]
-            if (p > puntaje) {
-                puntaje = p
+            //Empiez a contar desde el campo 4 porque ahi es donde empiezan los tipos (Extintor,BIE..etc)
+            val nuevo_putuaje = datos[(4 + c) * anclas + a]
+            if (nuevo_putuaje > puntaje) {
+                puntaje = nuevo_putuaje
                 mejor = c
             }
         }
         return mejor to puntaje
     }
 
-    /**
-     * NMS por clase (NMSBoxesBatched), no global: con el global, una caja delante de un extintor
-     * podría suprimir al extintor, y la obstrucción necesita ver ambos.
-     */
+
     private fun nmsPorClase(recuadros: List<Rect2d>, puntajes: List<Float>, clases: List<Int>): List<Int> {
         val matRecuadros = MatOfRect2d(*recuadros.toTypedArray())
         val matPuntajes = MatOfFloat(*puntajes.toFloatArray())
@@ -136,10 +126,6 @@ class DetectorYolo(context: Context) {
         const val RUTA_MODELO = "modelo/seguver.onnx"
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
 
-        /**
-         * readNetFromONNX necesita una ruta de archivo y los assets no la tienen: se copia una vez a filesDir.
-         * No sobrescribe: al cambiar el .onnx, desinstalar la app o usar otro nombre de archivo.
-         */
         fun copiarAsset(context: Context, ruta: String): File {
             val destino = File(context.filesDir, ruta)
             if (!destino.exists()) {
