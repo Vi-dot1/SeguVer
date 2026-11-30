@@ -4,15 +4,18 @@ import android.content.Context
 import android.graphics.Bitmap
 import com.example.seguver.datos.ClaseDeteccion
 import com.example.seguver.procesamiento.Umbrales
+import org.opencv.core.CvType
 import org.opencv.core.Mat
 import org.opencv.core.MatOfFloat
 import org.opencv.core.MatOfInt
 import org.opencv.core.MatOfRect2d
+import org.opencv.core.Rect
 import org.opencv.core.Rect2d
 import org.opencv.core.Scalar
 import org.opencv.core.Size
 import org.opencv.dnn.Dnn
 import org.opencv.dnn.Net
+import org.opencv.imgproc.Imgproc
 import java.io.File
 
 
@@ -26,18 +29,22 @@ class DetectorYolo(context: Context) {
             .map { nombre -> ClaseDeteccion.entries.firstOrNull { it.name == nombre.trim() } }
 
     fun detectar(bitmap: Bitmap): List<Deteccion> {
-        val lado = Umbrales.TAMANO_ENTRADA.toDouble()
+        val lado = Umbrales.TAMANO_ENTRADA
+        val relleno = Relleno.para(bitmap.width, bitmap.height, lado)
         val rgb = bitmap.aMatRgb()
-
-        val blob = Dnn.blobFromImage(rgb, 1.0 / 255, Size(lado, lado),
-            Scalar(0.0, 0.0, 0.0), false, false)
+        val entrada = conBarras(rgb, relleno, lado)
         rgb.release()
+
+        // La entrada ya mide lado x lado: blobFromImage solo pasa los píxeles a 0..1. swapRB=false porque ya es RGB.
+        val blob = Dnn.blobFromImage(entrada, 1.0 / 255, Size(lado.toDouble(), lado.toDouble()),
+            Scalar(0.0, 0.0, 0.0), false, false)
+        entrada.release()
 
         try {
             red.setInput(blob)
             val salida = red.forward()
             try {
-                return leerSalida(salida, escalaX = bitmap.width / lado, escalaY = bitmap.height / lado)
+                return leerSalida(salida, relleno)
             } finally {
                 salida.release()
             }
@@ -46,7 +53,19 @@ class DetectorYolo(context: Context) {
         }
     }
 
-    private fun leerSalida(salida: Mat, escalaX: Double, escalaY: Double): List<Deteccion> {
+    /** La foto achicada sin deformar y centrada sobre un fondo gris de lado x lado. Quien la recibe la libera. */
+    private fun conBarras(rgb: Mat, relleno: Relleno, lado: Int): Mat {
+        val chica = Mat()
+        Imgproc.resize(rgb, chica, Size(relleno.anchoEscalado.toDouble(), relleno.altoEscalado.toDouble()))
+        val lienzo = Mat(lado, lado, CvType.CV_8UC3, Scalar(GRIS_RELLENO, GRIS_RELLENO, GRIS_RELLENO))
+        val destino = lienzo.submat(Rect(relleno.dx, relleno.dy, relleno.anchoEscalado, relleno.altoEscalado))
+        chica.copyTo(destino)
+        destino.release()
+        chica.release()
+        return lienzo
+    }
+
+    private fun leerSalida(salida: Mat, relleno: Relleno): List<Deteccion> {
         // 0: Cuantas fotos se procesaron, siempre es 1
         val campos = salida.size(1) //1: Cuantos campos hay(ancho,alto, es un exintor?, es una señal de exintor..etc)
         val anclas = salida.size(2) //2: Cuantas columnas (candidatos posibles sobre que es la foto)
@@ -79,10 +98,10 @@ class DetectorYolo(context: Context) {
             val clase = clases.getOrNull(indicesClase[i]) ?: return@mapNotNull null
             val r = recuadros[i]
             val recuadro = Recuadro(
-                x1 = r.x * escalaX,
-                y1 = r.y * escalaY,
-                x2 = (r.x + r.width) * escalaX,
-                y2 = (r.y + r.height) * escalaY,
+                x1 = relleno.xAFoto(r.x),
+                y1 = relleno.yAFoto(r.y),
+                x2 = relleno.xAFoto(r.x + r.width),
+                y2 = relleno.yAFoto(r.y + r.height),
             )
             Deteccion(clase, puntajes[i], recuadro)
         }
@@ -123,8 +142,12 @@ class DetectorYolo(context: Context) {
     }
 
     private companion object {
-        const val RUTA_MODELO = "modelo/seguver.onnx"
+        // Nombre con versión: copiarAsset no sobrescribe, así que un modelo nuevo debe llamarse distinto.
+        const val RUTA_MODELO = "modelo/FireDetectorV1.onnx"
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
+
+        // Gris de las barras de relleno: el mismo que usa Ultralytics al entrenar.
+        const val GRIS_RELLENO = 114.0
 
         fun copiarAsset(context: Context, ruta: String): File {
             val destino = File(context.filesDir, ruta)
