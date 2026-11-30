@@ -17,8 +17,8 @@ object Umbrales {
     // Tolerancia geométrica: por debajo de 65 % visible se considera obstruido
     const val VISIBILIDAD_MIN = 0.65
 
-    // Proporción ancho/alto de un extintor completo de frente. Provisional: sin medir
-    const val PROP_ESPERADA_EXTINTOR = 0.35
+    // Proporción ancho/alto del gabinete de manguera (BIE) completo de frente. Provisional: medido en 1 foto
+    const val PROP_ESPERADA_BIE = 1.23
 
     // Parte del equipo que un obstáculo puede tapar antes de considerarlo obstruido. Provisional: sin medir
     const val FRACCION_CUBIERTA_MAX = 0.25

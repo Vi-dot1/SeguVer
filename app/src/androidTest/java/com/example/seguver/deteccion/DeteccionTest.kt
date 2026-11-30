@@ -17,9 +17,8 @@ import org.opencv.android.OpenCVLoader
 /**
  * Prueba la parte con OpenCV en un teléfono o emulador (en la JVM no carga): ./gradlew connectedAndroidTest
  *
- * Archivos que necesita; si faltan, el test se salta en vez de fallar:
- * - app/src/main/assets/modelo/seguver.onnx y etiquetas.txt (ver DetectorYolo)
- * - app/src/androidTest/assets/qr_prueba.png, extintor_frontal.jpg y sin_equipos.jpg
+ * Usa el modelo de app/src/main/assets/modelo/ y las fotos de app/src/androidTest/assets/.
+ * qr_prueba.png y sin_equipos.jpg todavía no existen: esos tests se saltan en vez de fallar.
  */
 @RunWith(AndroidJUnit4::class)
 class DeteccionTest {
@@ -42,10 +41,7 @@ class DeteccionTest {
     private fun foto(nombre: String) =
         contextoTest.assets.open(nombre).use { BitmapFactory.decodeStream(it) }
 
-    private fun detector(): DetectorYolo {
-        assumeTrue("Falta el modelo en assets/modelo/", existe(contextoApp, "modelo/seguver.onnx"))
-        return DetectorYolo(contextoApp)
-    }
+    private val detector by lazy { DetectorYolo(contextoApp) }
 
     @Test
     fun leeElQr() {
@@ -54,15 +50,21 @@ class DeteccionTest {
     }
 
     @Test
-    fun detectaElExtintor() {
-        assumeTrue(existe(contextoTest, "extintor_frontal.jpg"))
-        val detecciones = detector().detectar(foto("extintor_frontal.jpg"))
-        assertTrue(detecciones.any { it.clase == ClaseDeteccion.EXTINTOR })
+    fun detectaLaMangueraDeFrente() {
+        val detecciones = detector.detectar(foto("manguera_frontal.png"))
+        assertTrue(detecciones.any { it.clase == ClaseDeteccion.BIE })
+    }
+
+    @Test
+    fun detectaLaMangueraDeLejos() {
+        // Solo se detecta con relleno con barras: estirada daba 0.10 de confianza.
+        val detecciones = detector.detectar(foto("manguera_lejos.png"))
+        assertTrue(detecciones.any { it.clase == ClaseDeteccion.BIE })
     }
 
     @Test
     fun sinEquiposNoDetectaNada() {
         assumeTrue(existe(contextoTest, "sin_equipos.jpg"))
-        assertEquals(emptyList<Deteccion>(), detector().detectar(foto("sin_equipos.jpg")))
+        assertEquals(emptyList<Deteccion>(), detector.detectar(foto("sin_equipos.jpg")))
     }
 }

@@ -12,7 +12,7 @@ object Obstruccion {
 
     //ancho/alto del equipo completo y de frente, o null si la clase no se valida por proporción.
     fun propEsperada(clase: ClaseDeteccion): Double? = when (clase) {
-        ClaseDeteccion.EXTINTOR -> Umbrales.PROP_ESPERADA_EXTINTOR
+        ClaseDeteccion.BIE -> Umbrales.PROP_ESPERADA_BIE
         else -> null
     }
     fun proporcion(r: Recuadro): Double = r.ancho / r.alto
@@ -51,15 +51,15 @@ object Obstruccion {
         return interseccion(equipo, obstaculo) / (equipo.ancho * equipo.alto)
     }
 
-    fun mayorFraccionCubierta(equipo: Recuadro, detecciones: List<Deteccion>): Double
+    fun mayorFraccionCubierta(equipo: Recuadro, obstaculos: List<Recuadro>): Double
     {
-       return detecciones.filter { it.clase.esObstaculo }.map { fraccionCubierta(equipo, it.recuadro) }
+       return obstaculos.map { fraccionCubierta(equipo, it) }
             .maxOrNull()?: 0.0
     }
 
-    fun estaTapadoPorObstaculo(equipo: Recuadro, detecciones: List<Deteccion>): Boolean
+    fun estaTapadoPorObstaculo(equipo: Recuadro, obstaculos: List<Recuadro>): Boolean
     {
-        return (mayorFraccionCubierta(equipo = equipo, detecciones ) > Umbrales.FRACCION_CUBIERTA_MAX)
+        return (mayorFraccionCubierta(equipo, obstaculos) > Umbrales.FRACCION_CUBIERTA_MAX)
 
     }
 
@@ -70,6 +70,7 @@ object Obstruccion {
     fun estaObstruidoEnCaptura(equipo: Deteccion, detecciones: List<Deteccion>): Boolean {
         val esperada = propEsperada(equipo.clase)
         val recortado = esperada != null && estaObstruido(equipo.recuadro, esperada)
-        return recortado || estaTapadoPorObstaculo(equipo.recuadro, detecciones)
+        val obstaculos = detecciones.filter { it.clase.esObstaculo }.map { it.recuadro }
+        return recortado || estaTapadoPorObstaculo(equipo.recuadro, obstaculos)
     }
 }

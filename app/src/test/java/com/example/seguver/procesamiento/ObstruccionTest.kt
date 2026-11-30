@@ -43,101 +43,96 @@ class ObstruccionTest {
     }
 
     @Test
-    fun soloElExtintorTieneProporcionEsperada() {
-        assertEquals(Umbrales.PROP_ESPERADA_EXTINTOR, Obstruccion.propEsperada(ClaseDeteccion.EXTINTOR))
-        assertNull(Obstruccion.propEsperada(ClaseDeteccion.CAJA))
+    fun soloElBieTieneProporcionEsperada() {
+        assertEquals(Umbrales.PROP_ESPERADA_BIE, Obstruccion.propEsperada(ClaseDeteccion.BIE))
+        assertNull(Obstruccion.propEsperada(ClaseDeteccion.LUZ_EMERGENCIA))
     }
 
     // --- Intersección de áreas ---
 
-    private val extintor = Recuadro(0.0, 0.0, 40.0, 100.0) // área 4000
+    private val equipo = Recuadro(0.0, 0.0, 40.0, 100.0) // área 4000
 
     @Test
     fun sinTocarseInterseccionEsCero() {
-        assertEquals(0.0, Obstruccion.interseccion(extintor, Recuadro(100.0, 0.0, 140.0, 100.0)), 1e-9)
+        assertEquals(0.0, Obstruccion.interseccion(equipo, Recuadro(100.0, 0.0, 140.0, 100.0)), 1e-9)
     }
 
     @Test
     fun mismoRecuadroIouEsUno() {
-        assertEquals(1.0, Obstruccion.iou(extintor, extintor), 1e-9)
+        assertEquals(1.0, Obstruccion.iou(equipo, equipo), 1e-9)
     }
 
     @Test
     fun cajaParcialDaIouYFraccionDistintos() {
         // Comparten 20 x 40 = 800. Unión = 4000 + 3600 - 800 = 6800.
         val caja = Recuadro(20.0, 60.0, 80.0, 120.0)
-        assertEquals(800.0, Obstruccion.interseccion(extintor, caja), 1e-9)
-        assertEquals(800.0 / 6800.0, Obstruccion.iou(extintor, caja), 1e-9)
-        assertEquals(0.20, Obstruccion.fraccionCubierta(extintor, caja), 1e-9)
+        assertEquals(800.0, Obstruccion.interseccion(equipo, caja), 1e-9)
+        assertEquals(800.0 / 6800.0, Obstruccion.iou(equipo, caja), 1e-9)
+        assertEquals(0.20, Obstruccion.fraccionCubierta(equipo, caja), 1e-9)
     }
 
     @Test
     fun cajaGrandeTapaTodoAunqueIouSeaBajo() {
         // Por esto la regla usa fraccionCubierta y no IoU.
         val cajaGrande = Recuadro(-100.0, -100.0, 200.0, 300.0)
-        assertEquals(1.0, Obstruccion.fraccionCubierta(extintor, cajaGrande), 1e-9)
-        assertTrue(Obstruccion.iou(extintor, cajaGrande) < 0.1)
+        assertEquals(1.0, Obstruccion.fraccionCubierta(equipo, cajaGrande), 1e-9)
+        assertTrue(Obstruccion.iou(equipo, cajaGrande) < 0.1)
     }
 
     // --- Regla de obstrucción por obstáculos ---
 
-    private fun det(clase: ClaseDeteccion, r: Recuadro) = Deteccion(clase, 0.9f, r)
-
     @Test
     fun sinObstaculosNoEstaTapado() {
-        assertEquals(0.0, Obstruccion.mayorFraccionCubierta(extintor, emptyList()), 1e-9)
-        assertFalse(Obstruccion.estaTapadoPorObstaculo(extintor, emptyList()))
-    }
-
-    @Test
-    fun ignoraLasClasesQueNoSonObstaculo() {
-        // Un letrero encima del extintor no lo obstruye.
-        val letrero = det(ClaseDeteccion.SENAL_EXTINTOR, extintor)
-        assertFalse(Obstruccion.estaTapadoPorObstaculo(extintor, listOf(letrero)))
+        assertEquals(0.0, Obstruccion.mayorFraccionCubierta(equipo, emptyList()), 1e-9)
+        assertFalse(Obstruccion.estaTapadoPorObstaculo(equipo, emptyList()))
     }
 
     @Test
     fun tomaElObstaculoQueMasTapa() {
-        val cajaChica = det(ClaseDeteccion.CAJA, Recuadro(0.0, 90.0, 40.0, 100.0)) // tapa 10 %
-        val silla = det(ClaseDeteccion.MOBILIARIO, Recuadro(0.0, 60.0, 40.0, 100.0)) // tapa 40 %
-        assertEquals(0.40, Obstruccion.mayorFraccionCubierta(extintor, listOf(cajaChica, silla)), 1e-9)
-        assertTrue(Obstruccion.estaTapadoPorObstaculo(extintor, listOf(cajaChica, silla)))
+        val cajaChica = Recuadro(0.0, 90.0, 40.0, 100.0) // tapa 10 %
+        val silla = Recuadro(0.0, 60.0, 40.0, 100.0) // tapa 40 %
+        assertEquals(0.40, Obstruccion.mayorFraccionCubierta(equipo, listOf(cajaChica, silla)), 1e-9)
+        assertTrue(Obstruccion.estaTapadoPorObstaculo(equipo, listOf(cajaChica, silla)))
     }
 
     @Test
     fun pocoTapadoPorObstaculoNoEstaObstruido() {
-        val cajaChica = det(ClaseDeteccion.CAJA, Recuadro(0.0, 90.0, 40.0, 100.0)) // tapa 10 %
-        assertFalse(Obstruccion.estaTapadoPorObstaculo(extintor, listOf(cajaChica)))
+        val cajaChica = Recuadro(0.0, 90.0, 40.0, 100.0) // tapa 10 %
+        assertFalse(Obstruccion.estaTapadoPorObstaculo(equipo, listOf(cajaChica)))
     }
 
     // --- Los dos métodos juntos ---
 
+    private fun det(clase: ClaseDeteccion, r: Recuadro) = Deteccion(clase, 0.9f, r)
+
+    // Gabinete completo de frente: 123 x 100, proporción igual a la esperada.
+    private val gabinete = Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE * 100, 100.0)
+
     @Test
-    fun extintorLibreNoEstaObstruidoEnCaptura() {
-        val equipo = det(ClaseDeteccion.EXTINTOR, extintor) // 40 x 100, visibilidad 0.875
-        assertFalse(Obstruccion.estaObstruidoEnCaptura(equipo, listOf(equipo)))
+    fun bieLibreNoEstaObstruidoEnCaptura() {
+        val bie = det(ClaseDeteccion.BIE, gabinete)
+        assertFalse(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie)))
     }
 
     @Test
     fun recuadroRecortadoBastaAunqueNoHayaObstaculos() {
-        // Tapado por algo que el modelo no reconoce: 35 x 50, visibilidad 0.50.
-        val equipo = det(ClaseDeteccion.EXTINTOR, Recuadro(0.0, 0.0, 35.0, 50.0))
-        assertTrue(Obstruccion.estaObstruidoEnCaptura(equipo, listOf(equipo)))
+        // Tapado abajo por algo que el modelo no reconoce: se ve el 40 % del alto, visibilidad 0.40.
+        val bie = det(ClaseDeteccion.BIE, Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE * 100, 40.0))
+        assertTrue(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie)))
     }
 
     @Test
-    fun obstaculoDelanteBastaAunqueElRecuadroEsteCompleto() {
-        val equipo = det(ClaseDeteccion.EXTINTOR, extintor)
-        val silla = det(ClaseDeteccion.MOBILIARIO, Recuadro(0.0, 60.0, 40.0, 100.0)) // tapa 40 %
-        assertTrue(Obstruccion.estaObstruidoEnCaptura(equipo, listOf(equipo, silla)))
+    fun lasClasesQueNoSonObstaculoNoTapan() {
+        // Un pulsador encima del gabinete no cuenta como obstáculo.
+        val bie = det(ClaseDeteccion.BIE, gabinete)
+        val pulsador = det(ClaseDeteccion.PULSADOR, gabinete)
+        assertFalse(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie, pulsador)))
     }
 
     @Test
-    fun claseSinProporcionSoloUsaObstaculos() {
-        // Un BIE no tiene proporción esperada: su forma no cuenta, solo los obstáculos.
-        val bie = det(ClaseDeteccion.BIE_CERRADO, Recuadro(0.0, 0.0, 35.0, 50.0))
-        assertFalse(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie)))
-        val caja = det(ClaseDeteccion.CAJA, Recuadro(0.0, 0.0, 35.0, 50.0)) // tapa 100 %
-        assertTrue(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie, caja)))
+    fun claseSinProporcionNoSeValidaPorForma() {
+        // Una luz de emergencia no tiene proporción esperada: cualquier forma pasa.
+        val luz = det(ClaseDeteccion.LUZ_EMERGENCIA, Recuadro(0.0, 0.0, 300.0, 20.0))
+        assertFalse(Obstruccion.estaObstruidoEnCaptura(luz, listOf(luz)))
     }
 }

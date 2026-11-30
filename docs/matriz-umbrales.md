@@ -19,7 +19,7 @@ Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` 
 | Constante | Valor | Justificación | Capturas de prueba |
 |---|---|---|---|
 | `VISIBILIDAD_MIN` | 0.65 | Tolerancia geométrica: por debajo de 65 % visible el equipo se considera obstruido. | — |
-| `PROP_ESPERADA_EXTINTOR` | 0.35 | **Provisional** (extintor típico de 6 kg). Medir como promedio de `ancho/alto` en fotos frontales del dataset. | — |
+| `PROP_ESPERADA_BIE` | 1.23 | **Provisional**. Proporción del recuadro que da el modelo sobre 1 foto frontal del gabinete (162 × 132 px). Medir como promedio en 10 o más fotos frontales. Ojo: una foto de lado dio 0.78 (visibilidad 0.64, justo bajo el umbral), así que el ángulo puede dar falsos "obstruido". El modelo actual no tiene `EXTINTOR`; cuando lo tenga, se agrega su proporción. | Foto del gabinete de frente (informe, anexo) |
 
 ## Obstrucción por intersección de áreas
 
