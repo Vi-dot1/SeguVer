@@ -1,7 +1,7 @@
 package com.example.seguver.datos
 
 /**
- * Clases del modelo assets/modelo/FireDetectorV3.onnx, en el orden de su data.yaml (Roboflow las ordena
+ * Clases del modelo assets/modelo/FireDetectorV4.onnx, en el orden de su data.yaml (Roboflow las ordena
  * alfabéticamente por su nombre en el dataset, entre paréntesis).
  * Si cambia el modelo, cambian este enum y assets/modelo/etiquetas.txt en el mismo commit.
  * categoria = null: no es inventario del enunciado, pero lo usan las reglas (señalización, obstrucción).

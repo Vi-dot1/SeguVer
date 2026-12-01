@@ -150,10 +150,10 @@ class DetectorYolo(context: Context) {
 
     private companion object {
         // Nombre con versión: copiarAsset no sobrescribe, así que un modelo nuevo debe llamarse distinto.
-        const val RUTA_MODELO = "modelo/FireDetectorV3.onnx"
+        const val RUTA_MODELO = "modelo/FireDetectorV4.onnx"
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
 
-        // FireDetectorV3 (como V2) se entrenó con las fotos sin deformar y relleno con barras (ver docs/modelo.md).
+        // FireDetectorV4 (como V2 y V3) se entrenó con las fotos sin deformar y relleno con barras (ver docs/modelo.md).
         // FireDetectorV1 se había entrenado estirado (Roboflow "Stretch") y usaba false.
         const val ENTRADA_CON_BARRAS = true
 

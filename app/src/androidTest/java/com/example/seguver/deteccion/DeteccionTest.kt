@@ -56,7 +56,7 @@ class DeteccionTest {
         assertTrue(detecciones.any { it.clase == ClaseDeteccion.BIE })
     }
 
-    // Las dos fotos siguientes son de lugares que FireDetectorV3 no vio al entrenar (ver docs/modelo.md).
+    // Las dos fotos siguientes son de lugares que el modelo no vio al entrenar (partición de prueba, ver docs/modelo.md).
 
     @Test
     fun extintorConSuLetreroQuedaSenalizado() {

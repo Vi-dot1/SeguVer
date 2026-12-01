@@ -1,8 +1,30 @@
 # Modelo de detección
 
-La app usa `app/src/main/assets/modelo/FireDetectorV3.onnx` con el módulo DNN de OpenCV (`deteccion/DetectorYolo.kt`). Las clases, en orden, están en `assets/modelo/etiquetas.txt` y en el enum `ClaseDeteccion`.
+La app usa `app/src/main/assets/modelo/FireDetectorV4.onnx` con el módulo DNN de OpenCV (`deteccion/DetectorYolo.kt`). Las clases, en orden, están en `assets/modelo/etiquetas.txt` y en el enum `ClaseDeteccion`.
 
-## FireDetectorV3 (actual)
+## FireDetectorV4 (actual)
+
+Igual que V3 (YOLOv8s, mismas 9 clases y orden, misma partición con `preparar_v3.py`, mismos parámetros), con la versión `v3.1-9clases-revisado` de Roboflow: las 796 imágenes de V3 más **22 fotos del 01-12** tomadas para los errores vistos al probar la app en el campus (extintores junto a puertas confundidos, letreros de salida no detectados, gabinetes BIE verticales, un pulsador tapado con la mano). Entrenamiento: se detuvo en la época 97 (39 minutos).
+
+**Prueba en lugares nunca vistos** (la misma de V3: «Piso Ing» y «Planta baja», 48 imágenes, 69 objetos):
+
+| Clase | V3 mAP50 | V4 mAP50 | V4 recall |
+|---|---|---|---|
+| **General** | 0,725 | **0,761** | 0,70 (precisión 0,91; V3: 0,76) |
+| Detector de humo | 1,00 | 1,00 | 3/3 |
+| Extintor | 0,95 | **1,00** | **6/6** |
+| Letrero de salida | 0,28 | **0,48** | **7/17** |
+| Pulsador | 0,81 | **0,86** | 0,77 |
+| Puerta de salida | 0,69 | 0,74 | 2/3 |
+| Obstáculo | 0,61 | 0,65 | 0,71 |
+| Luz de emergencia | 0,75 | 0,69 | 0,49 |
+| Gabinete BIE | 0,63 | 0,42 | 0,25 |
+
+Mejora en general y sobre todo hace muchas menos detecciones falsas (precisión 0,91 contra 0,76). Las bajas en BIE y luz son con muy pocos ejemplos en la prueba (4 BIE, 12 luces): un objeto de diferencia mueve mucho el número.
+
+**En las fotos del 01-12** (simuladas con `herramientas/simular_app.py`; V4 las vio al entrenar, así que solo confirma que aprendió esos casos): los extintores junto a las puertas, que V3 llamaba «pulsador», salen como extintor; encuentra el letrero de 2 de 3 puertas de salida; los extintores sin letrero encima salen «SIN SEÑAL», igual que en las etiquetas (incumplimiento real). El pulsador tapado por la mano sigue sin detectarse: la app lo contaría como ausente, no como obstruido.
+
+## FireDetectorV3 (anterior)
 
 | | |
 |---|---|
