@@ -1,8 +1,37 @@
 # Modelo de detección
 
-La app usa `app/src/main/assets/modelo/FireDetectorV2.onnx` con el módulo DNN de OpenCV (`deteccion/DetectorYolo.kt`). Las clases, en orden, están en `assets/modelo/etiquetas.txt` y en el enum `ClaseDeteccion`.
+La app usa `app/src/main/assets/modelo/FireDetectorV3.onnx` con el módulo DNN de OpenCV (`deteccion/DetectorYolo.kt`). Las clases, en orden, están en `assets/modelo/etiquetas.txt` y en el enum `ClaseDeteccion`.
 
-## FireDetectorV2 (actual)
+## FireDetectorV3 (actual)
+
+| | |
+|---|---|
+| Arquitectura | YOLOv8s (11,1 millones de parámetros), preentrenado en COCO |
+| Clases (9) | `Detector de humo`, `Emergency Lights`, `Extintor`, `Letrero Salida`, `Letrero de equipamiento`, `Manguera de Incendio`, `Obstaculo`, `Puerta Salida`, `Pulsador De Emerencia` (orden alfabético de Roboflow) |
+| Datos | 796 imágenes de la versión `v3-9clases-revisado` del proyecto de Roboflow (privado): las 520 de Victor, devueltas a 9:16, más 342 fotos y fotogramas nuevos del campus. Pre-etiquetadas con FireDetectorV1 y YOLO-World (`armar_completo.py`) y **revisadas a mano** |
+| Etiquetas | 265 pulsadores, 220 BIE, 140 letreros de equipamiento, 118 detectores de humo, 113 luces, 75 obstáculos, 43 letreros de salida, 43 puertas de salida, 42 extintores |
+| Partición (`preparar_v3.py`) | **Prueba:** dos lugares completos que el modelo no ve («Piso Ing» y «Planta baja», 48 imágenes, las 9 clases). **Validación:** «Biblioteca» completa más el último 15 % de cada video o lugar (120). **Entrenamiento:** el resto (628) |
+| Entrenamiento | imgsz 512, lote 8, sin AMP; se detuvo solo en la época 69 de 100 (27 minutos en una GTX 1650) |
+| Exportación | `yolo export format=onnx imgsz=512 opset=12 simplify=True dynamic=False` (42,6 MB), entrada con barras |
+
+**Prueba en lugares nunca vistos** (48 imágenes, 69 objetos), mAP50 general 0,73:
+
+| Clase | Recall | mAP50 |
+|---|---|---|
+| Detector de humo | 3/3 | 1,00 |
+| Extintor | 4/6 | 0,95 |
+| Pulsador | 0,85 | 0,81 |
+| Luz de emergencia | 0,58 | 0,75 |
+| Puerta de salida | 2/3 | 0,69 |
+| Gabinete BIE | 0,58 | 0,63 |
+| Obstáculo | 0,71 | 0,61 |
+| Letrero de salida | 3/17 | 0,28 |
+
+En validación (escenas parecidas a las de entrenamiento) el mAP50 es 0,95: la diferencia muestra que el modelo generaliza solo a medias a escenas nuevas. El punto más débil es el **letrero de salida**: tiene pocos ejemplos variados, casi todos de los mismos videos. Faltan fotos de letreros en otros lugares.
+
+**Contra V2 en esa misma prueba**, en las tres clases que tienen en común (luces, BIE, pulsadores), con OpenCV como en la app: V2 encontró 4 de 29 (precisión 0,36); V3, 19 de 29 (precisión 0,76). La diferencia viene de los datos: V2 solo vio 7 videos de un piso; V3, fotos de varios lugares del campus.
+
+## FireDetectorV2 (anterior)
 
 | | |
 |---|---|
@@ -34,10 +63,10 @@ V1 probablemente vio esas imágenes al entrenar (Victor separó al azar dentro d
 
 Los scripts están en `entrenamiento/`. Necesitan Ultralytics (solo en la PC de entrenamiento, nunca en la app):
 
-1. `preparar_v2base.py <export_roboflow> <salida>`: devuelve las imágenes a 9:16 y arma la partición.
+1. `preparar_v3.py <export_roboflow> <salida>`: arma la partición por lugares y convierte los polígonos en rectángulos. (`preparar_v2base.py` era el equivalente para el export original de Victor.)
 2. `yolo detect train model=yolov8s.pt data=<salida>/data.yaml imgsz=512 epochs=100 batch=8 amp=False`
 3. `yolo export model=<best.pt> format=onnx imgsz=512 opset=12 simplify=True dynamic=False`
 4. `comparar_modelos.py <salida> <modelo_viejo.onnx> <modelo_nuevo.onnx>`: compara con el modelo anterior.
 5. Copiar el `.onnx` a `assets/modelo/` **con un nombre nuevo** (`copiarAsset` no sobrescribe) y actualizar `RUTA_MODELO`, `etiquetas.txt` y `ClaseDeteccion`.
 
-`armar_completo.py` arma el dataset de 7 clases (con `Extintor`, `Letrero Salida`, `Puerta Salida`, `Obstaculo`) pre-etiquetado con YOLO-World, para revisarlo en Roboflow antes de entrenar FireDetectorV3.
+`armar_completo.py` armó el dataset pre-etiquetado con YOLO-World (clases nuevas `Extintor`, `Letrero Salida`, `Puerta Salida`, `Obstaculo`) que se revisó en Roboflow para FireDetectorV3. `Letrero de equipamiento` y `Detector de humo` se agregaron a mano durante la revisión (YOLO-World no reconoce detectores de humo).

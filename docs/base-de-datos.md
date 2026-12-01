@@ -154,15 +154,21 @@ Son dos enums distintos a propósito:
 
 La propiedad `categoria` las une. La conciliación solo cuenta las detecciones cuya `clase.categoria` coincide con la fila esperada; las clases con `categoria = null` no son inventario, pero las usan las reglas (señalización, cerradura y las de `esObstaculo = true` para la obstrucción).
 
-**Clases del modelo actual** (`assets/modelo/FireDetectorV2.onnx`, YOLOv8s entrenado sobre el dataset `SetEmergencias`; ver `docs/modelo.md`):
+**Clases del modelo actual** (`assets/modelo/FireDetectorV3.onnx`, YOLOv8s; ver `docs/modelo.md`). Roboflow ordena las clases alfabéticamente por su nombre en el dataset:
 
 | Índice | Etiqueta en `data.yaml` | `ClaseDeteccion` | Categoría | Para qué se usa |
 |---|---|---|---|---|
-| 0 | `Emergency Lights` | `LUZ_EMERGENCIA` | Luz de emergencia | Presencia; el estado del piloto se calcula con HSV sobre la ROI |
-| 1 | `Manguera de Incendio` | `BIE` | BIE | Presencia y obstrucción por proporción del gabinete |
-| 2 | `Pulsador De Emerencia` | `PULSADOR` | Alarma | Presencia |
+| 0 | `Detector de humo` | `DETECTOR_HUMO` | — | No es inventario del enunciado; se detecta para que no se confunda con otras clases |
+| 1 | `Emergency Lights` | `LUZ_EMERGENCIA` | Luz de emergencia | Presencia; el estado del piloto se calcula con HSV sobre la ROI |
+| 2 | `Extintor` | `EXTINTOR` | Extintor | Presencia (el gabinete con el extintor adentro) |
+| 3 | `Letrero Salida` | `LETRERO_SALIDA` | — | Señalización de la salida |
+| 4 | `Letrero de equipamiento` | `SENAL_EQUIPO` | — | Señalización superior de un equipo («EXTINTOR», «ALARMA CONTRA INCENDIO»…) |
+| 5 | `Manguera de Incendio` | `BIE` | BIE | Presencia y obstrucción por proporción del gabinete |
+| 6 | `Obstaculo` | `OBSTACULO` (`esObstaculo = true`) | — | Obstrucción por intersección de áreas |
+| 7 | `Puerta Salida` | `PUERTA_SALIDA` | Salida | Presencia de la salida |
+| 8 | `Pulsador De Emerencia` | `PULSADOR` | Alarma | Presencia |
 
-**Clases que faltan entrenar** para cubrir el enunciado: `EXTINTOR` (y su señalización), la salida de emergencia (puerta, letrero, cerradura) y al menos una clase genérica `OBSTACULO` (`esObstaculo = true`) para la obstrucción por intersección de áreas. Hasta entonces, las reglas que dependen de ellas no se disparan.
+**Todavía sin clase:** la cerradura o candado de una salida, y el estado abierto/vacío de un gabinete (se piensa resolver por color sobre la ROI, como el piloto).
 
 Por qué un enum y no texto libre:
 
@@ -179,8 +185,14 @@ enum class Categoria { EXTINTOR, BIE, ALARMA, LUZ_EMERGENCIA, SALIDA }
 
 // Clases del modelo, en el orden de su data.yaml (ver «Clases del modelo actual»).
 enum class ClaseDeteccion(val categoria: Categoria?, val esObstaculo: Boolean = false) {
+    DETECTOR_HUMO(null),
     LUZ_EMERGENCIA(Categoria.LUZ_EMERGENCIA), // piloto: HSV sobre la ROI, no es clase
+    EXTINTOR(Categoria.EXTINTOR),
+    LETRERO_SALIDA(null),
+    SENAL_EQUIPO(null),
     BIE(Categoria.BIE),
+    OBSTACULO(null, esObstaculo = true),
+    PUERTA_SALIDA(Categoria.SALIDA),
     PULSADOR(Categoria.ALARMA),
 }
 

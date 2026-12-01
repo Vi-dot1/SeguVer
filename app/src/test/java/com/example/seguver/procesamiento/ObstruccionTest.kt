@@ -130,6 +130,22 @@ class ObstruccionTest {
     }
 
     @Test
+    fun obstaculoDetectadoDelanteObstruyeAunqueElRecuadroEsteCompleto() {
+        // Un tacho delante de la mitad inferior del gabinete: la forma del recuadro es normal, pero el obstáculo tapa 50 %.
+        val bie = det(ClaseDeteccion.BIE, gabinete)
+        val tacho = det(ClaseDeteccion.OBSTACULO, Recuadro(0.0, 50.0, Umbrales.PROP_ESPERADA_BIE * 100, 100.0))
+        assertTrue(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie, tacho)))
+    }
+
+    @Test
+    fun obstaculoAlLadoNoObstruye() {
+        // El tacho está junto al gabinete, sin superponerse.
+        val bie = det(ClaseDeteccion.BIE, gabinete)
+        val tacho = det(ClaseDeteccion.OBSTACULO, Recuadro(200.0, 50.0, 260.0, 100.0))
+        assertFalse(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie, tacho)))
+    }
+
+    @Test
     fun claseSinProporcionNoSeValidaPorForma() {
         // Una luz de emergencia no tiene proporción esperada: cualquier forma pasa.
         val luz = det(ClaseDeteccion.LUZ_EMERGENCIA, Recuadro(0.0, 0.0, 300.0, 20.0))
