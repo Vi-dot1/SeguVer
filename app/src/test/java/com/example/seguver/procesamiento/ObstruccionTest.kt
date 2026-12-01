@@ -43,8 +43,9 @@ class ObstruccionTest {
     }
 
     @Test
-    fun soloElBieTieneProporcionEsperada() {
+    fun soloBieYExtintorTienenProporcionEsperada() {
         assertEquals(Umbrales.PROP_ESPERADA_BIE, Obstruccion.propEsperada(ClaseDeteccion.BIE))
+        assertEquals(Umbrales.PROP_ESPERADA_EXTINTOR, Obstruccion.propEsperada(ClaseDeteccion.EXTINTOR))
         assertNull(Obstruccion.propEsperada(ClaseDeteccion.LUZ_EMERGENCIA))
     }
 

@@ -13,6 +13,7 @@ object Obstruccion {
     //ancho/alto del equipo completo y de frente, o null si la clase no se valida por proporción.
     fun propEsperada(clase: ClaseDeteccion): Double? = when (clase) {
         ClaseDeteccion.BIE -> Umbrales.PROP_ESPERADA_BIE
+        ClaseDeteccion.EXTINTOR -> Umbrales.PROP_ESPERADA_EXTINTOR
         else -> null
     }
     fun proporcion(r: Recuadro): Double = r.ancho / r.alto

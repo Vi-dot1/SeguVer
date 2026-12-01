@@ -20,8 +20,17 @@ object Umbrales {
     // Proporción ancho/alto del gabinete de manguera (BIE) completo de frente. Provisional: medido en 1 foto
     const val PROP_ESPERADA_BIE = 1.23
 
+    // Proporción ancho/alto del gabinete de extintor de frente: mediana de 42 etiquetados (cuartiles 0.44 a 0.53)
+    const val PROP_ESPERADA_EXTINTOR = 0.48
+
     // Parte del equipo que un obstáculo puede tapar antes de considerarlo obstruido. Provisional: sin medir
     const val FRACCION_CUBIERTA_MAX = 0.25
+
+    // Señalización: espacio máximo entre la señal y el equipo de abajo, en alturas del equipo. Provisional: sin medir
+    const val SENAL_DISTANCIA_MAX = 1.0
+
+    // Señalización: cuánto puede correrse el centro de la señal del centro del equipo, en anchos del equipo. Provisional: sin medir
+    const val SENAL_DESVIO_MAX = 0.5
 
     // Rango HSV del piloto verde (en OpenCV H va de 0 a 179). Provisional: sin medir
     val PILOTO_HSV_MIN = doubleArrayOf(40.0, 80.0, 150.0)

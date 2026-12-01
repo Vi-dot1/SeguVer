@@ -19,7 +19,8 @@ Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` 
 | Constante | Valor | Justificación | Capturas de prueba |
 |---|---|---|---|
 | `VISIBILIDAD_MIN` | 0.65 | Tolerancia geométrica: por debajo de 65 % visible el equipo se considera obstruido. | — |
-| `PROP_ESPERADA_BIE` | 1.23 | **Provisional**. Proporción del recuadro que da el modelo sobre 1 foto frontal del gabinete (162 × 132 px). Medir como promedio en 10 o más fotos frontales. Ojo: una foto de lado dio 0.78 (visibilidad 0.64, justo bajo el umbral), así que el ángulo puede dar falsos "obstruido". El modelo actual no tiene `EXTINTOR`; cuando lo tenga, se agrega su proporción. | Foto del gabinete de frente (informe, anexo) |
+| `PROP_ESPERADA_BIE` | 1.23 | **Provisional**. Proporción del recuadro que da el modelo sobre 1 foto frontal del gabinete (162 × 132 px). Medir como promedio en 10 o más fotos frontales. Ojo: una foto de lado dio 0.78 (visibilidad 0.64, justo bajo el umbral), así que el ángulo puede dar falsos "obstruido". | Foto del gabinete de frente (informe, anexo) |
+| `PROP_ESPERADA_EXTINTOR` | 0.48 | Mediana de `ancho/alto` (en píxeles) de los 42 gabinetes de extintor etiquetados a mano en el dataset v3; la mitad central está entre 0.44 y 0.53 (mínimo 0.15, máximo 0.71, por fotos de lado o tapadas). | Etiquetas de `Extintor` del dataset `v3-9clases-revisado` |
 
 ## Obstrucción por intersección de áreas
 
@@ -28,6 +29,15 @@ Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` 
 | Constante | Valor | Justificación | Capturas de prueba |
 |---|---|---|---|
 | `FRACCION_CUBIERTA_MAX` | 0.25 | **Provisional**. Elegir con capturas del campus de equipos libres y tapados. | — |
+
+## Señalización superior
+
+`Senalizacion.estaEncima`: la señal cuenta si su centro está por arriba del borde superior del equipo, a no más de `SENAL_DISTANCIA_MAX` alturas del equipo, y con su centro corrido no más de `SENAL_DESVIO_MAX` anchos del equipo. El extintor usa `SENAL_EQUIPO`; la puerta de salida, `LETRERO_SALIDA`.
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `SENAL_DISTANCIA_MAX` | 1.0 | **Provisional**. Los letreros del campus suelen estar justo encima del gabinete; una altura de margen cubre fotos en ángulo. Ajustar con fotos de equipos señalizados y sin señal. | — |
+| `SENAL_DESVIO_MAX` | 0.5 | **Provisional**. Medio ancho del equipo: el letrero debe quedar sobre el equipo, no sobre el de al lado. | — |
 
 ## Luz piloto (HSV)
 
