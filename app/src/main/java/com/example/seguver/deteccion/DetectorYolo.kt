@@ -30,9 +30,13 @@ class DetectorYolo(context: Context) {
 
     fun detectar(bitmap: Bitmap): List<Deteccion> {
         val lado = Umbrales.TAMANO_ENTRADA
-        val relleno = Relleno.para(bitmap.width, bitmap.height, lado)
+        val encaje = if (ENTRADA_CON_BARRAS) {
+            Encaje.conBarras(bitmap.width, bitmap.height, lado)
+        } else {
+            Encaje.estirado(bitmap.width, bitmap.height, lado)
+        }
         val rgb = bitmap.aMatRgb()
-        val entrada = conBarras(rgb, relleno, lado)
+        val entrada = prepararEntrada(rgb, encaje, lado)
         rgb.release()
 
         // La entrada ya mide lado x lado: blobFromImage solo pasa los píxeles a 0..1. swapRB=false porque ya es RGB.
@@ -44,7 +48,7 @@ class DetectorYolo(context: Context) {
             red.setInput(blob)
             val salida = red.forward()
             try {
-                return leerSalida(salida, relleno)
+                return leerSalida(salida, encaje)
             } finally {
                 salida.release()
             }
@@ -53,19 +57,22 @@ class DetectorYolo(context: Context) {
         }
     }
 
-    /** La foto achicada sin deformar y centrada sobre un fondo gris de lado x lado. Quien la recibe la libera. */
-    private fun conBarras(rgb: Mat, relleno: Relleno, lado: Int): Mat {
+    /**
+     * La foto escalada según el encaje y puesta sobre un fondo gris de lado x lado (estirada, lo llena entero).
+     * Quien la recibe la libera.
+     */
+    private fun prepararEntrada(rgb: Mat, encaje: Encaje, lado: Int): Mat {
         val chica = Mat()
-        Imgproc.resize(rgb, chica, Size(relleno.anchoEscalado.toDouble(), relleno.altoEscalado.toDouble()))
+        Imgproc.resize(rgb, chica, Size(encaje.anchoEscalado.toDouble(), encaje.altoEscalado.toDouble()))
         val lienzo = Mat(lado, lado, CvType.CV_8UC3, Scalar(GRIS_RELLENO, GRIS_RELLENO, GRIS_RELLENO))
-        val destino = lienzo.submat(Rect(relleno.dx, relleno.dy, relleno.anchoEscalado, relleno.altoEscalado))
+        val destino = lienzo.submat(Rect(encaje.dx, encaje.dy, encaje.anchoEscalado, encaje.altoEscalado))
         chica.copyTo(destino)
         destino.release()
         chica.release()
         return lienzo
     }
 
-    private fun leerSalida(salida: Mat, relleno: Relleno): List<Deteccion> {
+    private fun leerSalida(salida: Mat, encaje: Encaje): List<Deteccion> {
         // 0: Cuantas fotos se procesaron, siempre es 1
         val campos = salida.size(1) //1: Cuantos campos hay(ancho,alto, es un exintor?, es una señal de exintor..etc)
         val anclas = salida.size(2) //2: Cuantas columnas (candidatos posibles sobre que es la foto)
@@ -98,10 +105,10 @@ class DetectorYolo(context: Context) {
             val clase = clases.getOrNull(indicesClase[i]) ?: return@mapNotNull null
             val r = recuadros[i]
             val recuadro = Recuadro(
-                x1 = relleno.xAFoto(r.x),
-                y1 = relleno.yAFoto(r.y),
-                x2 = relleno.xAFoto(r.x + r.width),
-                y2 = relleno.yAFoto(r.y + r.height),
+                x1 = encaje.xAFoto(r.x),
+                y1 = encaje.yAFoto(r.y),
+                x2 = encaje.xAFoto(r.x + r.width),
+                y2 = encaje.yAFoto(r.y + r.height),
             )
             Deteccion(clase, puntajes[i], recuadro)
         }
@@ -145,6 +152,9 @@ class DetectorYolo(context: Context) {
         // Nombre con versión: copiarAsset no sobrescribe, así que un modelo nuevo debe llamarse distinto.
         const val RUTA_MODELO = "modelo/FireDetectorV1.onnx"
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
+
+        // FireDetectorV1 se entrenó con las fotos estiradas (Roboflow "Stretch"). Un modelo entrenado con "Fit" usa true.
+        const val ENTRADA_CON_BARRAS = false
 
         // Gris de las barras de relleno: el mismo que usa Ultralytics al entrenar.
         const val GRIS_RELLENO = 114.0

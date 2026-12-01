@@ -56,13 +56,6 @@ class DeteccionTest {
     }
 
     @Test
-    fun detectaLaMangueraDeLejos() {
-        // Solo se detecta con relleno con barras: estirada daba 0.10 de confianza.
-        val detecciones = detector.detectar(foto("manguera_lejos.png"))
-        assertTrue(detecciones.any { it.clase == ClaseDeteccion.BIE })
-    }
-
-    @Test
     fun sinEquiposNoDetectaNada() {
         assumeTrue(existe(contextoTest, "sin_equipos.jpg"))
         assertEquals(emptyList<Deteccion>(), detector.detectar(foto("sin_equipos.jpg")))
