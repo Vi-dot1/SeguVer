@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.seguver.datos.ClaseDeteccion
+import com.example.seguver.ui.prueba.evaluar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -53,6 +54,22 @@ class DeteccionTest {
     fun detectaLaMangueraDeFrente() {
         val detecciones = detector.detectar(foto("manguera_frontal.png"))
         assertTrue(detecciones.any { it.clase == ClaseDeteccion.BIE })
+    }
+
+    // Las dos fotos siguientes son de lugares que FireDetectorV3 no vio al entrenar (ver docs/modelo.md).
+
+    @Test
+    fun extintorConSuLetreroQuedaSenalizado() {
+        val foto = foto("extintor_con_senal.jpg")
+        val extintor = evaluar(foto, detector.detectar(foto)).first { it.deteccion.clase == ClaseDeteccion.EXTINTOR }
+        assertEquals(true, extintor.senalizado)
+    }
+
+    @Test
+    fun puertaDeSalidaConSuLetreroQuedaSenalizada() {
+        val foto = foto("puerta_con_letrero.jpg")
+        val puerta = evaluar(foto, detector.detectar(foto)).first { it.deteccion.clase == ClaseDeteccion.PUERTA_SALIDA }
+        assertEquals(true, puerta.senalizado)
     }
 
     @Test

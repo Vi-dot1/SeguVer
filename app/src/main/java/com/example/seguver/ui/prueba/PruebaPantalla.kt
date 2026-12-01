@@ -66,7 +66,8 @@ fun PruebaPantalla(viewModel: PruebaViewModel = viewModel(factory = PruebaViewMo
     val context = LocalContext.current
     var hayPermiso by remember {
         mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+            ContextCompat.checkSelfPermission(context,
+                Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
         )
     }
     val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hayPermiso = it }
@@ -188,17 +189,20 @@ private fun CapaDetecciones(resultado: ResultadoPrueba, modifier: Modifier) {
     }
 }
 
+/** Rojo: algún incumplimiento. Verde: equipo que pasa. Amarillo: se muestra pero no se evalúa (obstáculos, letreros). */
 private fun colorDe(e: ElementoPrueba): Color = when {
-    e.obstruido || e.pilotoEncendido == false -> Color(0xFFFF5252)
-    e.visibilidad != null || e.pilotoEncendido == true -> Color(0xFF69F0AE)
+    e.obstruido || e.pilotoEncendido == false || e.senalizado == false -> Color(0xFFFF5252)
+    e.deteccion.clase.categoria != null -> Color(0xFF69F0AE)
     else -> Color(0xFFFFD740)
 }
 
-/** Ejemplos: "BIE 0.92 · vis 0.88 LIBRE", "LUZ_EMERGENCIA 0.81 · piloto 0.07 ENCENDIDO". */
+/** Ejemplos: "EXTINTOR 0.92 · vis 0.88 · LIBRE · con señal", "LUZ_EMERGENCIA 0.81 · LIBRE · piloto 0.07 ENCENDIDO". */
 private fun etiquetaDe(e: ElementoPrueba): String {
     val partes = mutableListOf("${e.deteccion.clase.name} ${dos(e.deteccion.confianza.toDouble())}")
-    e.visibilidad?.let { partes += "vis ${dos(it)} ${if (e.obstruido) "OBSTRUIDO" else "LIBRE"}" }
+    e.visibilidad?.let { partes += "vis ${dos(it)}" }
+    if (e.deteccion.clase.categoria != null) partes += if (e.obstruido) "OBSTRUIDO" else "LIBRE"
     e.fraccionPiloto?.let { partes += "piloto ${dos(it)} ${if (e.pilotoEncendido == true) "ENCENDIDO" else "APAGADO"}" }
+    e.senalizado?.let { partes += if (it) "con señal" else "SIN SEÑAL" }
     return partes.joinToString(" · ")
 }
 
