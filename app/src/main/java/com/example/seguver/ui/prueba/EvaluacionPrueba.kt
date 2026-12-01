@@ -31,8 +31,8 @@ data class ResultadoPrueba(
  * piloto a las luces y señalización superior a extintores y puertas de salida.
  */
 fun evaluar(foto: Bitmap, detecciones: List<Deteccion>): List<ElementoPrueba> = detecciones.map { d ->
-    val esperada = Obstruccion.propEsperada(d.clase)
-    val visibilidad = esperada?.let { Obstruccion.visibilidad(Obstruccion.proporcion(d.recuadro), it) }
+    val esperadas = Obstruccion.propsEsperadas(d.clase)
+    val visibilidad = if (esperadas.isEmpty()) null else Obstruccion.mejorVisibilidad(d.recuadro, esperadas)
     val piloto = if (d.clase == ClaseDeteccion.LUZ_EMERGENCIA) {
         ColorRoi.medir(foto, d.recuadro, Umbrales.PILOTO_HSV_MIN, Umbrales.PILOTO_HSV_MAX)
     } else {

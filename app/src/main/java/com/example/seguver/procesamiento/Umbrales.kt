@@ -17,8 +17,10 @@ object Umbrales {
     // Tolerancia geométrica: por debajo de 65 % visible se considera obstruido
     const val VISIBILIDAD_MIN = 0.65
 
-    // Proporción ancho/alto del gabinete de manguera (BIE) completo de frente. Provisional: medido en 1 foto
-    const val PROP_ESPERADA_BIE = 1.23
+    // Proporción ancho/alto del gabinete BIE de frente, en sus dos formatos: medianas de 220 etiquetados
+    // (164 verticales con la manguera enrollada, 56 horizontales con la manguera plegada)
+    const val PROP_ESPERADA_BIE_VERTICAL = 0.55
+    const val PROP_ESPERADA_BIE_HORIZONTAL = 1.63
 
     // Proporción ancho/alto del gabinete de extintor de frente: mediana de 42 etiquetados (cuartiles 0.44 a 0.53)
     const val PROP_ESPERADA_EXTINTOR = 0.48
@@ -31,6 +33,10 @@ object Umbrales {
 
     // Señalización: cuánto puede correrse el centro de la señal del centro del equipo, en anchos del equipo. Provisional: sin medir
     const val SENAL_DESVIO_MAX = 0.5
+
+    // Señalización: la señal también cuenta si está sobre la parte superior del propio equipo (el letrero pegado
+    // a la puerta de salida), hasta esta fracción de su altura. Provisional: visto en las fotos del 01-12
+    const val SENAL_DENTRO_MAX = 0.25
 
     // Rango HSV del piloto verde (en OpenCV H va de 0 a 179). Provisional: sin medir
     val PILOTO_HSV_MIN = doubleArrayOf(40.0, 80.0, 150.0)

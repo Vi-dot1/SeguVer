@@ -19,14 +19,16 @@ object Senalizacion {
     }
 
     /**
-     * La señal está encima del equipo si su centro queda por arriba del borde superior del equipo,
-     * no más lejos que SENAL_DISTANCIA_MAX alturas, y centrada dentro de SENAL_DESVIO_MAX anchos.
+     * La señal está encima del equipo si su centro queda por arriba del borde superior del equipo (o sobre su
+     * parte superior, hasta SENAL_DENTRO_MAX de su altura, como el letrero pegado a la puerta), no más lejos que
+     * SENAL_DISTANCIA_MAX alturas, y centrada dentro de SENAL_DESVIO_MAX anchos.
      * En la imagen, y crece hacia abajo: "arriba" es un y menor.
      */
     fun estaEncima(senal: Recuadro, equipo: Recuadro): Boolean {
         val centroSenalY = (senal.y1 + senal.y2) / 2
         val separacion = equipo.y1 - senal.y2
-        val arriba = centroSenalY < equipo.y1 && separacion <= Umbrales.SENAL_DISTANCIA_MAX * equipo.alto
+        val limiteInferior = equipo.y1 + Umbrales.SENAL_DENTRO_MAX * equipo.alto
+        val arriba = centroSenalY < limiteInferior && separacion <= Umbrales.SENAL_DISTANCIA_MAX * equipo.alto
         val desvio = abs((senal.x1 + senal.x2) / 2 - (equipo.x1 + equipo.x2) / 2)
         val centrada = desvio <= Umbrales.SENAL_DESVIO_MAX * equipo.ancho
         return arriba && centrada

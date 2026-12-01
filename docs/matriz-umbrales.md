@@ -19,7 +19,7 @@ Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` 
 | Constante | Valor | Justificación | Capturas de prueba |
 |---|---|---|---|
 | `VISIBILIDAD_MIN` | 0.65 | Tolerancia geométrica: por debajo de 65 % visible el equipo se considera obstruido. | — |
-| `PROP_ESPERADA_BIE` | 1.23 | **Provisional**. Proporción del recuadro que da el modelo sobre 1 foto frontal del gabinete (162 × 132 px). Medir como promedio en 10 o más fotos frontales. Ojo: una foto de lado dio 0.78 (visibilidad 0.64, justo bajo el umbral), así que el ángulo puede dar falsos "obstruido". | Foto del gabinete de frente (informe, anexo) |
+| `PROP_ESPERADA_BIE_VERTICAL` / `PROP_ESPERADA_BIE_HORIZONTAL` | 0.55 / 1.63 | El campus tiene **dos formatos** de gabinete BIE: vertical (manguera enrollada, 164 de 220 etiquetados) y horizontal (manguera plegada, 56). Son las medianas de cada grupo; la regla compara contra el formato que mejor calza. Antes había un único valor, 1.23, medido en 1 foto de un gabinete horizontal: en las pruebas del 01-12 marcaba "obstruidos" a **todos** los BIE verticales, y sobre los 220 etiquetados daba 78 % de falsos "obstruido"; con los dos formatos, 14 % (fotos muy de costado, fotogramas girados o gabinetes de verdad tapados). | Etiquetas de `Manguera de Incendio` del dataset v3; fotos del 01-12 |
 | `PROP_ESPERADA_EXTINTOR` | 0.48 | Mediana de `ancho/alto` (en píxeles) de los 42 gabinetes de extintor etiquetados a mano en el dataset v3; la mitad central está entre 0.44 y 0.53 (mínimo 0.15, máximo 0.71, por fotos de lado o tapadas). | Etiquetas de `Extintor` del dataset `v3-9clases-revisado` |
 
 ## Obstrucción por intersección de áreas
@@ -38,6 +38,7 @@ Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` 
 |---|---|---|---|
 | `SENAL_DISTANCIA_MAX` | 1.0 | **Provisional**. Los letreros del campus suelen estar justo encima del gabinete; una altura de margen cubre fotos en ángulo. Ajustar con fotos de equipos señalizados y sin señal. | — |
 | `SENAL_DESVIO_MAX` | 0.5 | **Provisional**. Medio ancho del equipo: el letrero debe quedar sobre el equipo, no sobre el de al lado. | — |
+| `SENAL_DENTRO_MAX` | 0.25 | **Provisional**. En las puertas de emergencia del campus el letrero va pegado a la parte superior de la puerta, dentro de su recuadro; se acepta si su centro cae en el 25 % superior del equipo. | Fotos del 01-12 (puertas de salida) |
 
 ## Luz piloto (HSV)
 

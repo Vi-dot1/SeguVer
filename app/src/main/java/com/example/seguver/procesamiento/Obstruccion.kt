@@ -10,11 +10,12 @@ import com.example.seguver.deteccion.Recuadro
  */
 object Obstruccion {
 
-    //ancho/alto del equipo completo y de frente, o null si la clase no se valida por proporción.
-    fun propEsperada(clase: ClaseDeteccion): Double? = when (clase) {
-        ClaseDeteccion.BIE -> Umbrales.PROP_ESPERADA_BIE
-        ClaseDeteccion.EXTINTOR -> Umbrales.PROP_ESPERADA_EXTINTOR
-        else -> null
+    // ancho/alto del equipo completo y de frente, uno por cada formato que hay en el campus;
+    // lista vacía si la clase no se valida por proporción. El BIE viene en dos formatos: vertical y horizontal.
+    fun propsEsperadas(clase: ClaseDeteccion): List<Double> = when (clase) {
+        ClaseDeteccion.BIE -> listOf(Umbrales.PROP_ESPERADA_BIE_VERTICAL, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL)
+        ClaseDeteccion.EXTINTOR -> listOf(Umbrales.PROP_ESPERADA_EXTINTOR)
+        else -> emptyList()
     }
     fun proporcion(r: Recuadro): Double = r.ancho / r.alto
 
@@ -25,6 +26,10 @@ object Obstruccion {
 
     fun estaObstruido(r: Recuadro, propEsperada: Double): Boolean =
         visibilidad(proporcion(r), propEsperada) < Umbrales.VISIBILIDAD_MIN
+
+    /** La visibilidad contra el formato que mejor calza (el gabinete se compara con su propio formato). */
+    fun mejorVisibilidad(r: Recuadro, esperadas: List<Double>): Double =
+        esperadas.maxOf { visibilidad(proporcion(r), it) }
 
     fun interseccion(a: Recuadro, b: Recuadro): Double{
         val ix1 = maxOf(a.x1, b.x1)
@@ -69,8 +74,8 @@ object Obstruccion {
      * o si un obstáculo detectado lo tapa. Las clases sin proporción esperada solo usan el segundo.
      */
     fun estaObstruidoEnCaptura(equipo: Deteccion, detecciones: List<Deteccion>): Boolean {
-        val esperada = propEsperada(equipo.clase)
-        val recortado = esperada != null && estaObstruido(equipo.recuadro, esperada)
+        val esperadas = propsEsperadas(equipo.clase)
+        val recortado = esperadas.isNotEmpty() && mejorVisibilidad(equipo.recuadro, esperadas) < Umbrales.VISIBILIDAD_MIN
         val obstaculos = detecciones.filter { it.clase.esObstaculo }.map { it.recuadro }
         return recortado || estaTapadoPorObstaculo(equipo.recuadro, obstaculos)
     }

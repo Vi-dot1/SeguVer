@@ -37,6 +37,22 @@ class SenalizacionTest {
     }
 
     @Test
+    fun letreroPegadoArribaDeLaPuertaCuenta() {
+        // Caso real de las pruebas del 01-12: el letrero está sobre la puerta misma, dentro de su recuadro,
+        // en la franja superior (puerta de 200 de alto, letrero centrado en y = 230, a 30 del borde).
+        val puerta = det(ClaseDeteccion.PUERTA_SALIDA, Recuadro(100.0, 200.0, 200.0, 400.0))
+        val letrero = det(ClaseDeteccion.LETRERO_SALIDA, Recuadro(130.0, 215.0, 170.0, 245.0))
+        assertEquals(true, Senalizacion.estaSenalizado(puerta, listOf(puerta, letrero)))
+    }
+
+    @Test
+    fun senalALaMitadDelEquipoNoCuenta() {
+        // Centro de la señal a la mitad del extintor (y = 250): no está arriba.
+        val senal = det(ClaseDeteccion.SENAL_EQUIPO, Recuadro(105.0, 230.0, 145.0, 270.0))
+        assertFalse(Senalizacion.estaEncima(senal.recuadro, extintor.recuadro))
+    }
+
+    @Test
     fun senalDebajoNoCuenta() {
         val senal = det(ClaseDeteccion.SENAL_EQUIPO, Recuadro(105.0, 310.0, 145.0, 350.0))
         assertFalse(Senalizacion.estaEncima(senal.recuadro, extintor.recuadro))

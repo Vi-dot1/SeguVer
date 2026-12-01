@@ -5,7 +5,6 @@ import com.example.seguver.deteccion.Deteccion
 import com.example.seguver.deteccion.Recuadro
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -44,9 +43,21 @@ class ObstruccionTest {
 
     @Test
     fun soloBieYExtintorTienenProporcionEsperada() {
-        assertEquals(Umbrales.PROP_ESPERADA_BIE, Obstruccion.propEsperada(ClaseDeteccion.BIE))
-        assertEquals(Umbrales.PROP_ESPERADA_EXTINTOR, Obstruccion.propEsperada(ClaseDeteccion.EXTINTOR))
-        assertNull(Obstruccion.propEsperada(ClaseDeteccion.LUZ_EMERGENCIA))
+        assertEquals(
+            listOf(Umbrales.PROP_ESPERADA_BIE_VERTICAL, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL),
+            Obstruccion.propsEsperadas(ClaseDeteccion.BIE),
+        )
+        assertEquals(listOf(Umbrales.PROP_ESPERADA_EXTINTOR), Obstruccion.propsEsperadas(ClaseDeteccion.EXTINTOR))
+        assertTrue(Obstruccion.propsEsperadas(ClaseDeteccion.LUZ_EMERGENCIA).isEmpty())
+    }
+
+    @Test
+    fun bieVerticalDeFrenteNoEstaObstruido() {
+        // Caso real de las pruebas del 01-12: un BIE vertical (55 x 100) se marcaba obstruido contra la proporción
+        // horizontal. Ahora se compara con el formato que mejor calza.
+        val bie = Deteccion(ClaseDeteccion.BIE, 0.9f, Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE_VERTICAL * 100, 100.0))
+        assertEquals(1.0, Obstruccion.mejorVisibilidad(bie.recuadro, Obstruccion.propsEsperadas(ClaseDeteccion.BIE)), 1e-9)
+        assertFalse(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie)))
     }
 
     // --- Intersección de áreas ---
@@ -106,8 +117,8 @@ class ObstruccionTest {
 
     private fun det(clase: ClaseDeteccion, r: Recuadro) = Deteccion(clase, 0.9f, r)
 
-    // Gabinete completo de frente: 123 x 100, proporción igual a la esperada.
-    private val gabinete = Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE * 100, 100.0)
+    // Gabinete horizontal completo de frente: 163 x 100, proporción igual a la esperada.
+    private val gabinete = Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL * 100, 100.0)
 
     @Test
     fun bieLibreNoEstaObstruidoEnCaptura() {
@@ -118,7 +129,7 @@ class ObstruccionTest {
     @Test
     fun recuadroRecortadoBastaAunqueNoHayaObstaculos() {
         // Tapado abajo por algo que el modelo no reconoce: se ve el 40 % del alto, visibilidad 0.40.
-        val bie = det(ClaseDeteccion.BIE, Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE * 100, 40.0))
+        val bie = det(ClaseDeteccion.BIE, Recuadro(0.0, 0.0, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL * 100, 40.0))
         assertTrue(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie)))
     }
 
@@ -134,7 +145,7 @@ class ObstruccionTest {
     fun obstaculoDetectadoDelanteObstruyeAunqueElRecuadroEsteCompleto() {
         // Un tacho delante de la mitad inferior del gabinete: la forma del recuadro es normal, pero el obstáculo tapa 50 %.
         val bie = det(ClaseDeteccion.BIE, gabinete)
-        val tacho = det(ClaseDeteccion.OBSTACULO, Recuadro(0.0, 50.0, Umbrales.PROP_ESPERADA_BIE * 100, 100.0))
+        val tacho = det(ClaseDeteccion.OBSTACULO, Recuadro(0.0, 50.0, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL * 100, 100.0))
         assertTrue(Obstruccion.estaObstruidoEnCaptura(bie, listOf(bie, tacho)))
     }
 
