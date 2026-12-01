@@ -154,7 +154,7 @@ Son dos enums distintos a propósito:
 
 La propiedad `categoria` las une. La conciliación solo cuenta las detecciones cuya `clase.categoria` coincide con la fila esperada; las clases con `categoria = null` no son inventario, pero las usan las reglas (señalización, cerradura y las de `esObstaculo = true` para la obstrucción).
 
-**Clases del modelo actual** (`assets/modelo/FireDetectorV1.onnx`, YOLOv8 entrenado sobre el dataset `SetEmergencias`):
+**Clases del modelo actual** (`assets/modelo/FireDetectorV2.onnx`, YOLOv8s entrenado sobre el dataset `SetEmergencias`; ver `docs/modelo.md`):
 
 | Índice | Etiqueta en `data.yaml` | `ClaseDeteccion` | Categoría | Para qué se usa |
 |---|---|---|---|---|
