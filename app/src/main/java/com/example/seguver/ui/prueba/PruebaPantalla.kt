@@ -53,6 +53,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.seguver.conciliacion.ResultadoConciliacion
+import com.example.seguver.datos.ResultadoInspeccion
 import com.example.seguver.procesamiento.ElementoEvaluado
 import java.util.Locale
 import java.util.concurrent.Executors
@@ -217,14 +219,34 @@ private fun PanelEstado(estado: EstadoPrueba, onCongelar: () -> Unit, modifier: 
         estado.resultado == null -> "Apunta a un equipo"
         else -> "${estado.resultado.elementos.size} detecciones · ${estado.resultado.msInferencia} ms por foto"
     }
-    Row(
-        modifier.fillMaxWidth().background(Color(0xCC000000)).padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Text(texto, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Button(onClick = onCongelar, enabled = estado.resultado != null) {
-            Text(if (estado.congelado) "Seguir" else "Congelar")
+    Column(modifier.fillMaxWidth().background(Color(0xCC000000)).padding(12.dp)) {
+        estado.resultado?.let { ConciliacionPrueba(it.conciliacion) }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(texto, color = Color.White, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            Button(onClick = onCongelar, enabled = estado.resultado != null) {
+                Text(if (estado.congelado) "Seguir" else "Congelar")
+            }
         }
+    }
+}
+
+/** Resultado del punto contra el inventario de prueba y un renglón por hallazgo, con su norma y criticidad. */
+@Composable
+private fun ConciliacionPrueba(conciliacion: ResultadoConciliacion) {
+    val color = when (conciliacion.resultado) {
+        ResultadoInspeccion.CONFORME -> Color(0xFF69F0AE)
+        ResultadoInspeccion.PARCIAL -> Color(0xFFFFD740)
+        ResultadoInspeccion.NO_CONFORME -> Color(0xFFFF5252)
+    }
+    Text(conciliacion.resultado.name, color = color, style = MaterialTheme.typography.titleMedium)
+    for (h in conciliacion.hallazgos) {
+        Text(
+            "${h.regla.name} · ${h.regla.criticidad} · ${h.regla.norma}",
+            color = Color.White,
+            style = MaterialTheme.typography.bodySmall,
+        )
     }
 }

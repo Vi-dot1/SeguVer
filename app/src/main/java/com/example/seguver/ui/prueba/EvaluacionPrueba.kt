@@ -1,6 +1,7 @@
 package com.example.seguver.ui.prueba
 
 import android.graphics.Bitmap
+import com.example.seguver.conciliacion.ResultadoConciliacion
 import com.example.seguver.datos.ClaseDeteccion
 import com.example.seguver.deteccion.ColorRoi
 import com.example.seguver.deteccion.Deteccion
@@ -15,6 +16,7 @@ data class ResultadoPrueba(
     val foto: Bitmap,
     val elementos: List<ElementoEvaluado>,
     val msInferencia: Long,
+    val conciliacion: ResultadoConciliacion,
 )
 
 /**

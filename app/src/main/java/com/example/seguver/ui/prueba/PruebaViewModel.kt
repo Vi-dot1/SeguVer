@@ -10,6 +10,10 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.seguver.SeguVerApp
+import com.example.seguver.conciliacion.CapturaEvaluada
+import com.example.seguver.conciliacion.Conciliacion
+import com.example.seguver.conciliacion.EquipoEsperado
+import com.example.seguver.datos.Categoria
 import com.example.seguver.deteccion.DetectorYolo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -60,7 +64,10 @@ class PruebaViewModel(private val app: SeguVerApp) : ViewModel() {
                 val inicio = SystemClock.elapsedRealtime()
                 val detecciones = detector.detectar(foto)
                 val ms = SystemClock.elapsedRealtime() - inicio
-                val resultado = ResultadoPrueba(foto, evaluar(foto, detecciones), ms)
+                val elementos = evaluar(foto, detecciones)
+                // Cada cuadro se concilia solo, como si fuera la única foto del punto.
+                val conciliacion = Conciliacion.conciliar(INVENTARIO_PRUEBA, listOf(CapturaEvaluada(1, elementos)))
+                val resultado = ResultadoPrueba(foto, elementos, ms, conciliacion)
                 _estado.update { it.copy(resultado = resultado, error = null) }
             } catch (e: Exception) {
                 _estado.update { it.copy(error = "Error al analizar: ${e.message}") }
@@ -73,6 +80,13 @@ class PruebaViewModel(private val app: SeguVerApp) : ViewModel() {
     }
 
     companion object {
+        // Inventario de ejemplo hasta que exista el catálogo con QR: un punto con un extintor señalizado y un pulsador.
+        // Para probar otro punto, cambiar esta lista.
+        val INVENTARIO_PRUEBA = listOf(
+            EquipoEsperado(id = 1, categoria = Categoria.EXTINTOR, cantidad = 1, requiereSenalizacion = true),
+            EquipoEsperado(id = 2, categoria = Categoria.ALARMA, cantidad = 1, requiereSenalizacion = false),
+        )
+
         val Factory = viewModelFactory {
             initializer { PruebaViewModel(this[APPLICATION_KEY] as SeguVerApp) }
         }
