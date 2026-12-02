@@ -207,10 +207,9 @@ enum class TipoHallazgo { AUSENCIA, INCOMPLETO, CONDICION }
 
 enum class ReglaHallazgo(
     val categoria: Categoria,
-    val tipo: TipoHallazgo,
+    val tipoHallazgo: TipoHallazgo,
     val descripcion: String,
     val norma: String,
-    val articulo: String,
     val criticidad: Criticidad,
 )
 ```
@@ -219,11 +218,11 @@ Reglas propuestas (una por cada validación del alcance funcional, más ausencia
 
 | Código | Tipo | Descripción | Norma | Criticidad |
 |---|---|---|---|---|
-| `EXT_AUSENTE` | AUSENCIA | No hay extintor en su punto | COVENIN 1040 / NFPA 10 | ALTA |
-| `EXT_INCOMPLETO` | INCOMPLETO | Hay menos extintores de los esperados | COVENIN 1040 / NFPA 10 | MEDIA |
-| `EXT_OBSTRUIDO` | CONDICION | Acceso al extintor obstruido | COVENIN 1040 / NFPA 10 | ALTA |
-| `EXT_SIN_SENALIZACION` | CONDICION | Falta la señalización superior | COVENIN 1040 / NFPA 10 | MEDIA |
-| `EXT_ALTURA_FUERA_NORMA` | CONDICION | Extintor en el suelo o fuera del rango de altura | COVENIN 1040 / NFPA 10 | MEDIA |
+| `EXTINTOR_AUSENTE` | AUSENCIA | No hay extintor en su punto | COVENIN 1040 / NFPA 10 | ALTA |
+| `EXTINTOR_INCOMPLETO` | INCOMPLETO | Hay menos extintores de los esperados | COVENIN 1040 / NFPA 10 | MEDIA |
+| `EXTINTOR_OBSTRUIDO` | CONDICION | Acceso al extintor obstruido | COVENIN 1040 / NFPA 10 | ALTA |
+| `EXTINTOR_SIN_SENAL` | CONDICION | Falta la señalización superior | COVENIN 1040 / NFPA 10 | MEDIA |
+| `EXTINTOR_ALTURA_FUERA_NORMA` | CONDICION | Extintor en el suelo o fuera del rango de altura | COVENIN 1040 / NFPA 10 | MEDIA |
 | `BIE_AUSENTE` | AUSENCIA | No hay gabinete BIE | NFPA 14 | ALTA |
 | `BIE_INCOMPLETO` | INCOMPLETO | Hay menos gabinetes de los esperados | NFPA 14 | MEDIA |
 | `BIE_OBSTRUIDO` | CONDICION | Gabinete bloqueado | NFPA 14 | ALTA |
@@ -240,4 +239,4 @@ Reglas propuestas (una por cada validación del alcance funcional, más ausencia
 | `SALIDA_SIN_SENALIZACION` | CONDICION | Falta el letrero de evacuación | COVENIN 810 / NFPA 101 | ALTA |
 | `SALIDA_CON_CERRADURA` | CONDICION | Cerradura o candado visible | COVENIN 810 / NFPA 101 | CRITICA |
 
-Las normas son las familias que cita el enunciado; la criticidad es una propuesta para discutir. **`articulo` se completa con el número exacto de la norma consultada antes de implementar.** Aquí no se citan artículos para no dar referencias sin verificar.
+Las normas son las familias que cita el enunciado; la criticidad es una propuesta para discutir. No se citan artículos para no dar referencias sin verificar; si se consultan las normas, se agrega un campo `articulo` al enum. Código: `datos/ReglaHallazgo.kt`; la conciliación que las usa está en `conciliacion/Conciliacion.kt`.
