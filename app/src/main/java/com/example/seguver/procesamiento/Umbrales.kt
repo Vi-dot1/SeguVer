@@ -1,7 +1,7 @@
 package com.example.seguver.procesamiento
 
 /**
- * Todos los valores límite de la app, en un solo lugar (AGENTS.md §3).
+ * Todos los valores límite de la app, en un solo lugar
  * Cada uno tiene su fila y su justificación en docs/matriz-umbrales.md.
  */
 object Umbrales {
