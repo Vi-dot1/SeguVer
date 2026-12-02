@@ -1,0 +1,60 @@
+# Matriz de umbrales
+
+Cada valor de `app/src/main/java/com/example/seguver/procesamiento/Umbrales.kt` con su justificación. Un cambio en `Umbrales.kt` actualiza esta tabla en el mismo commit (`AGENTS.md` §7).
+
+**Provisional** = valor de partida sin medir todavía; hay que reemplazarlo con capturas reales y anotar aquí cómo se obtuvo.
+
+## Detección (YOLOv8)
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `CONFIANZA_MIN` | 0.5 | Con 50 % de seguridad mínima se detectan equipos en ángulos menos ideales; es el estándar habitual. | — |
+| `NMS_IOU` | 0.45 | Dos recuadros de la misma clase con IoU mayor son el mismo objeto. Valor por defecto de Ultralytics. El NMS es por clase, para que un obstáculo no suprima al equipo que tapa. | — |
+| `TAMANO_ENTRADA` | 512 | Debe ser igual al `imgsz` del entrenamiento (dataset de 512×512). Con 448×256 el modelo fallaba (ver bitácora). | — |
+
+## Obstrucción por proporción
+
+`Prop = ancho / alto` del recuadro. `TL = (Prop_esperado − Prop_obtenido) / Prop_esperado` se guarda en `deteccion_modelo.desviacion_tl`; su signo dice qué lado se tapó (positivo: falta ancho; negativo: falta alto). La decisión usa `visibilidad = min(Pobt, Pesp) / max(Pobt, Pesp)`, que queda entre 0 y 1 en ambas direcciones.
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `VISIBILIDAD_MIN` | 0.65 | Tolerancia geométrica: por debajo de 65 % visible el equipo se considera obstruido. | — |
+| `PROP_ESPERADA_BIE_VERTICAL` / `PROP_ESPERADA_BIE_HORIZONTAL` | 0.55 / 1.63 | El campus tiene **dos formatos** de gabinete BIE: vertical (manguera enrollada, 164 de 220 etiquetados) y horizontal (manguera plegada, 56). Son las medianas de cada grupo; la regla compara contra el formato que mejor calza. Antes había un único valor, 1.23, medido en 1 foto de un gabinete horizontal: en las pruebas del 01-12 marcaba "obstruidos" a **todos** los BIE verticales, y sobre los 220 etiquetados daba 78 % de falsos "obstruido"; con los dos formatos, 14 % (fotos muy de costado, fotogramas girados o gabinetes de verdad tapados). | Etiquetas de `Manguera de Incendio` del dataset v3; fotos del 01-12 |
+| `PROP_ESPERADA_EXTINTOR` | 0.48 | Mediana de `ancho/alto` (en píxeles) de los 42 gabinetes de extintor etiquetados a mano en el dataset v3; la mitad central está entre 0.44 y 0.53 (mínimo 0.15, máximo 0.71, por fotos de lado o tapadas). | Etiquetas de `Extintor` del dataset `v3-9clases-revisado` |
+
+## Obstrucción por intersección de áreas
+
+`fraccionCubierta = intersección / área del equipo`: qué parte del equipo tapa un obstáculo detectado. Se prefiere al IoU (`intersección / unión`) porque el IoU mide cuánto se parecen dos recuadros: una caja grande que tapa entero un extintor chico da un IoU bajo (test `cajaGrandeTapaTodoAunqueIouSeaBajo`).
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `FRACCION_CUBIERTA_MAX` | 0.25 | **Provisional**. Elegir con capturas del campus de equipos libres y tapados. | — |
+
+## Señalización superior
+
+`Senalizacion.estaEncima`: la señal cuenta si su centro está por arriba del borde superior del equipo, a no más de `SENAL_DISTANCIA_MAX` alturas del equipo, y con su centro corrido no más de `SENAL_DESVIO_MAX` anchos del equipo. El extintor usa `SENAL_EQUIPO`; la puerta de salida, `LETRERO_SALIDA`.
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `SENAL_DISTANCIA_MAX` | 1.0 | **Provisional**. Los letreros del campus suelen estar justo encima del gabinete; una altura de margen cubre fotos en ángulo. Ajustar con fotos de equipos señalizados y sin señal. | — |
+| `SENAL_DESVIO_MAX` | 0.5 | **Provisional**. Medio ancho del equipo: el letrero debe quedar sobre el equipo, no sobre el de al lado. | — |
+| `SENAL_DENTRO_MAX` | 0.25 | **Provisional**. En las puertas de emergencia del campus el letrero va pegado a la parte superior de la puerta, dentro de su recuadro; se acepta si su centro cae en el 25 % superior del equipo. | Fotos del 01-12 (puertas de salida) |
+
+## Luz piloto (HSV)
+
+En OpenCV, H va de 0 a 179 y S, V de 0 a 255.
+
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `PILOTO_HSV_MIN` / `PILOTO_HSV_MAX` | (40, 80, 150) – (85, 255, 255) | **Provisional**, rango de un piloto verde. Ajustar con fotos del piloto encendido y apagado. | — |
+| `PILOTO_FRACCION_MIN` | 0.05 | **Provisional**. Elegir entre la `fraccionEnRango` del grupo apagado y la del encendido (10–20 fotos de cada uno). | — |
+
+## Detección de pasos (PDR)
+
+Valores del documento del proyecto; se mueven a `Umbrales.kt` cuando se implemente el PDR.
+
+| Parámetro | Valor | Justificación |
+|---|---|---|
+| Distancia de paso | 0.72 m | Generalización del paso de una persona (normalmente entre 0.62 y 0.82 m). |
+| Rango de sensibilidad | 9.5 – 11 | Lo bastante alto para detectar movimiento y lo bastante bajo para no captar movimientos bruscos de la mano. |
+| Tiempo por paso | 750 ms | El promedio es 0.6 s, pero en pruebas resultó más fiable 0.75 s. |

@@ -152,51 +152,48 @@ Son dos enums distintos a propósito:
 - **`Categoria`** son las 5 categorías de seguridad del enunciado. La usa `inventario_esperado` («en este punto debe haber 1 extintor»).
 - **`ClaseDeteccion`** son las etiquetas que reconoce el modelo, y son más que las 5 categorías: el modelo también tiene que ver la señalización, la cerradura de una salida y los obstáculos, aunque no sean inventario.
 
-La propiedad `categoria` las une. La conciliación solo cuenta las detecciones cuya `clase.categoria` coincide con la fila esperada; las clases con `categoria = null` no son inventario, pero las usan las reglas: `SENAL_EXTINTOR` y `LETRERO_SALIDA` para la señalización, `CERRADURA` para la salida y las de `esObstaculo = true` para el IoU de obstrucción.
+La propiedad `categoria` las une. La conciliación solo cuenta las detecciones cuya `clase.categoria` coincide con la fila esperada; las clases con `categoria = null` no son inventario, pero las usan las reglas (señalización, cerradura y las de `esObstaculo = true` para la obstrucción).
 
-Las clases salen del alcance funcional del enunciado:
+**Clases del modelo actual** (`assets/modelo/FireDetectorV4.onnx`, YOLOv8s; ver `docs/modelo.md`). Roboflow ordena las clases alfabéticamente por su nombre en el dataset:
 
-| Clase | Categoría | Para qué se usa |
-|---|---|---|
-| `EXTINTOR` | Extintor | Presencia y altura de instalación |
-| `SENAL_EXTINTOR` | — | Señalización superior del extintor |
-| `BIE_CERRADO` / `BIE_ABIERTO` | BIE | La clase ya indica si la puerta está cerrada/íntegra o abierta/vacía |
-| `PULSADOR` / `DIFUSOR` | Alarma | Presencia y visibilidad |
-| `LUZ_EMERGENCIA` | Luz de emergencia | Presencia; el estado del piloto se calcula con HSV sobre la ROI, no es una clase |
-| `PUERTA_SALIDA` | Salida | Presencia de la salida |
-| `LETRERO_SALIDA` | — | Señalización de evacuación |
-| `CERRADURA` | — | Cerradura o candado visible en la salida |
-| `CAJA` / `MOBILIARIO` / `VEHICULO` | — (obstáculo) | Cálculo de obstrucción |
+| Índice | Etiqueta en `data.yaml` | `ClaseDeteccion` | Categoría | Para qué se usa |
+|---|---|---|---|---|
+| 0 | `Detector de humo` | `DETECTOR_HUMO` | — | No es inventario del enunciado; se detecta para que no se confunda con otras clases |
+| 1 | `Emergency Lights` | `LUZ_EMERGENCIA` | Luz de emergencia | Presencia; el estado del piloto se calcula con HSV sobre la ROI |
+| 2 | `Extintor` | `EXTINTOR` | Extintor | Presencia (el gabinete con el extintor adentro) |
+| 3 | `Letrero Salida` | `LETRERO_SALIDA` | — | Señalización de la salida |
+| 4 | `Letrero de equipamiento` | `SENAL_EQUIPO` | — | Señalización superior de un equipo («EXTINTOR», «ALARMA CONTRA INCENDIO»…) |
+| 5 | `Manguera de Incendio` | `BIE` | BIE | Presencia y obstrucción por proporción del gabinete |
+| 6 | `Obstaculo` | `OBSTACULO` (`esObstaculo = true`) | — | Obstrucción por intersección de áreas |
+| 7 | `Puerta Salida` | `PUERTA_SALIDA` | Salida | Presencia de la salida |
+| 8 | `Pulsador De Emerencia` | `PULSADOR` | Alarma | Presencia |
+
+**Todavía sin clase:** la cerradura o candado de una salida, y el estado abierto/vacío de un gabinete (se piensa resolver por color sobre la ROI, como el piloto).
 
 Por qué un enum y no texto libre:
 
 - **Seguridad de tipos.** Una etiqueta mal escrita no compila, y `when (clase)` obliga a tratar todas las clases.
-- **Etiquetas desconocidas.** La salida del modelo se convierte por nombre (`labels.txt` → `ClaseDeteccion.valueOf`). Si el modelo devuelve una etiqueta que no está en el enum, la detección se descarta en lugar de guardar un valor inválido.
+- **Etiquetas desconocidas.** `assets/modelo/etiquetas.txt` traduce el índice de la salida del modelo al nombre del enum (línea 0 = clase 0). Si una línea no coincide con ningún valor del enum, esa detección se descarta en lugar de guardar un valor inválido.
 - **Se guarda por nombre.** El `TypeConverter` de Room usa `.name`, nunca el ordinal, para que añadir una clase no cambie el significado de las detecciones ya guardadas.
 
-**El enum debe ser una copia exacta de las clases de `dataset/data.yaml`.** Si no se etiquetan los obstáculos por tipo, `CAJA`, `MOBILIARIO` y `VEHICULO` se fusionan en un único `OBSTACULO`.
+**El enum y `etiquetas.txt` deben seguir las clases del modelo**, en el orden de su `data.yaml`. Si cambia el modelo, cambian los tres en el mismo commit.
 
 ## Enums
 
 ```kotlin
 enum class Categoria { EXTINTOR, BIE, ALARMA, LUZ_EMERGENCIA, SALIDA }
 
-// Debe coincidir con las clases etiquetadas en dataset/data.yaml.
-// La salida del modelo se convierte por nombre (labels.txt -> valueOf), no por índice.
+// Clases del modelo, en el orden de su data.yaml (ver «Clases del modelo actual»).
 enum class ClaseDeteccion(val categoria: Categoria?, val esObstaculo: Boolean = false) {
-    EXTINTOR(Categoria.EXTINTOR),
-    SENAL_EXTINTOR(null),             // señalización superior del extintor
-    BIE_CERRADO(Categoria.BIE),       // puerta cerrada / íntegra
-    BIE_ABIERTO(Categoria.BIE),       // puerta abierta / vacío
-    PULSADOR(Categoria.ALARMA),
-    DIFUSOR(Categoria.ALARMA),
+    DETECTOR_HUMO(null),
     LUZ_EMERGENCIA(Categoria.LUZ_EMERGENCIA), // piloto: HSV sobre la ROI, no es clase
-    LETRERO_SALIDA(null),             // señalización de la salida
+    EXTINTOR(Categoria.EXTINTOR),
+    LETRERO_SALIDA(null),
+    SENAL_EQUIPO(null),
+    BIE(Categoria.BIE),
+    OBSTACULO(null, esObstaculo = true),
     PUERTA_SALIDA(Categoria.SALIDA),
-    CERRADURA(null),                  // candado/cerradura visible en la salida
-    CAJA(null, esObstaculo = true),
-    MOBILIARIO(null, esObstaculo = true),
-    VEHICULO(null, esObstaculo = true),
+    PULSADOR(Categoria.ALARMA),
 }
 
 enum class EstadoAuditoria { EN_CURSO, CERRADA }
