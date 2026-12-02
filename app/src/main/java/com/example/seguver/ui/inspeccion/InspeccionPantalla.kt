@@ -1,0 +1,165 @@
+package com.example.seguver.ui.inspeccion
+
+import androidx.activity.compose.BackHandler
+import androidx.camera.core.ImageProxy
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.seguver.ui.BarraSuperior
+import com.example.seguver.ui.Colores
+import com.example.seguver.ui.Etiqueta
+import com.example.seguver.ui.camara.CapaDetecciones
+import com.example.seguver.ui.camara.ConPermisoCamara
+import com.example.seguver.ui.camara.VistaCamara
+import com.example.seguver.ui.colores
+import com.example.seguver.ui.nombre
+import com.example.seguver.ui.texto
+
+/** La inspección de un punto: la cámara con los recuadros en vivo y, al terminar, el resultado del punto. */
+@Composable
+fun InspeccionPantalla(
+    onVolver: () -> Unit,
+    onGuardado: () -> Unit,
+    viewModel: InspeccionViewModel = viewModel(factory = InspeccionViewModel.Factory),
+) {
+    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    var confirmarSalida by remember { mutableStateOf(false) }
+    val salir = { if (estado.capturas.isEmpty()) onVolver() else confirmarSalida = true }
+
+    LaunchedEffect(estado.guardado) {
+        if (estado.guardado) onGuardado()
+    }
+    BackHandler(enabled = estado.viendoResultado) { viewModel.volverACamara() }
+    BackHandler(enabled = !estado.viendoResultado && estado.capturas.isNotEmpty()) { confirmarSalida = true }
+
+    if (estado.viendoResultado) {
+        ResultadoPuntoPantalla(estado, onTomarOtra = viewModel::volverACamara, onGuardar = viewModel::guardar)
+    } else {
+        Camara(estado, onImagen = viewModel::analizar, onCapturar = viewModel::capturar, onTerminar = viewModel::verResultado, onVolver = salir)
+    }
+    if (confirmarSalida) {
+        AlertDialog(
+            onDismissRequest = { confirmarSalida = false },
+            title = { Text("¿Salir sin guardar?") },
+            text = { Text("Se descartará el resultado de las ${estado.capturas.size} fotos de este punto.") },
+            confirmButton = { TextButton(onClick = { confirmarSalida = false; onVolver() }) { Text("Salir") } },
+            dismissButton = { TextButton(onClick = { confirmarSalida = false }) { Text("Seguir inspeccionando") } },
+        )
+    }
+}
+
+@Composable
+private fun Camara(
+    estado: EstadoInspeccion,
+    onImagen: (ImageProxy) -> Unit,
+    onCapturar: () -> Unit,
+    onTerminar: () -> Unit,
+    onVolver: () -> Unit,
+) {
+    val fotos = estado.capturas.size
+    Scaffold(
+        topBar = {
+            BarraSuperior("${estado.punto.codigo} · ${estado.punto.nombre}", "$fotos fotos tomadas", onVolver, oscura = true)
+        },
+        containerColor = Colores.Oscuro,
+    ) { padding ->
+        Column(Modifier.fillMaxSize().padding(padding)) {
+            Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
+                ConPermisoCamara {
+                    VistaCamara(onImagen, Modifier.fillMaxSize())
+                    estado.cuadro?.let { CapaDetecciones(it.foto.width, it.foto.height, it.elementos, Modifier.fillMaxSize()) }
+                }
+                val aviso = estado.error ?: if (!estado.modeloListo) "Cargando modelo…" else null
+                if (aviso != null) {
+                    Text(aviso, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xAA000000)).padding(8.dp))
+                }
+            }
+            PanelResultado(estado, onCapturar, onTerminar)
+        }
+    }
+}
+
+/** Esperado contra detectado con las fotos tomadas hasta ahora. */
+@Composable
+private fun PanelResultado(estado: EstadoInspeccion, onCapturar: () -> Unit, onTerminar: () -> Unit) {
+    Column(
+        Modifier.padding(top = 12.dp, start = 12.dp, end = 12.dp)
+            .background(Color.White, RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+            .navigationBarsPadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        val conciliacion = estado.conciliacion
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            val titulo = if (conciliacion == null) "Toma la primera foto del punto" else "Resultado con las ${estado.capturas.size} fotos"
+            Text(titulo, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, color = Colores.TextoSecundario, modifier = Modifier.weight(1f))
+            if (conciliacion != null) {
+                val c = conciliacion.resultado.colores()
+                Etiqueta(conciliacion.resultado.texto(), c.fondo, c.texto)
+            }
+        }
+        if (conciliacion == null) {
+            for (equipo in estado.punto.equipos) Text("Se espera: ${equipo.texto()}", fontSize = 14.sp)
+        }
+        for (fila in estado.filas) FilaEsperado(fila)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
+            Button(
+                onClick = onCapturar,
+                enabled = estado.cuadro != null && !estado.capturando,
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) { Text("Capturar", fontSize = 16.sp) }
+            OutlinedButton(
+                onClick = onTerminar,
+                enabled = conciliacion != null,
+                modifier = Modifier.weight(1f).heightIn(min = 52.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) { Text("Terminar punto", fontSize = 15.sp) }
+        }
+    }
+}
+
+/** "✓ Extintor · 1 de 1" o "✗ Pulsador · 0 de 1  ALARMA_AUSENTE": el ícono acompaña al texto, no lo reemplaza. */
+@Composable
+fun FilaEsperado(fila: FilaEquipo) {
+    val ok = fila.hallazgos.isEmpty()
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(if (ok) "✓" else "✗", fontWeight = FontWeight.Bold, color = if (ok) Color(0xFF138A47) else Color(0xFFB42318))
+        Text("${fila.equipo.categoria.nombre()} · ${fila.detectados} de ${fila.equipo.cantidad}", fontSize = 14.sp, modifier = Modifier.weight(1f))
+        Text(
+            if (ok) "sin hallazgos" else fila.hallazgos.joinToString(", ") { it.regla.name },
+            fontSize = 12.sp,
+            fontWeight = if (ok) FontWeight.Normal else FontWeight.SemiBold,
+            color = if (ok) Colores.TextoSecundario else Color(0xFF9B1C12),
+        )
+    }
+}

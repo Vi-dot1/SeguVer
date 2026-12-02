@@ -1,6 +1,7 @@
 package com.example.seguver
 
 import android.app.Application
+import com.example.seguver.datos.AuditoriaRepositorio
 import com.example.seguver.deteccion.DetectorYolo
 import org.opencv.android.OpenCVLoader
 
@@ -9,6 +10,8 @@ class SeguVerApp : Application() {
     // Una sola instancia para toda la app: cargar el modelo (100 MB) es lento.
     // lazy: se crea la primera vez que alguien lo pide, y quien lo pide debe hacerlo fuera del hilo principal.
     val detector: DetectorYolo by lazy { DetectorYolo(this) }
+
+    val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(filesDir) }
 
     override fun onCreate() {
         super.onCreate()

@@ -1,0 +1,179 @@
+package com.example.seguver.ui.camara
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.camera.core.CameraSelector
+import androidx.camera.core.ImageAnalysis
+import androidx.camera.core.ImageProxy
+import androidx.camera.core.Preview
+import androidx.camera.core.resolutionselector.AspectRatioStrategy
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.lifecycle.ProcessCameraProvider
+import androidx.camera.view.PreviewView
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.seguver.procesamiento.ElementoEvaluado
+import java.util.Locale
+import java.util.concurrent.Executors
+
+/** Pide el permiso de cámara la primera vez y muestra `contenido` solo cuando está concedido. */
+@Composable
+fun ConPermisoCamara(contenido: @Composable () -> Unit) {
+    val context = LocalContext.current
+    var hayPermiso by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val pedirPermiso = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { hayPermiso = it }
+    LaunchedEffect(Unit) {
+        if (!hayPermiso) pedirPermiso.launch(Manifest.permission.CAMERA)
+    }
+    if (hayPermiso) {
+        contenido()
+        return
+    }
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text("SeguVer necesita la cámara para detectar los equipos.", color = Color.White, textAlign = TextAlign.Center)
+        Button(onClick = { pedirPermiso.launch(Manifest.permission.CAMERA) }, modifier = Modifier.padding(top = 16.dp)) {
+            Text("Dar permiso")
+        }
+    }
+}
+
+/** Vista previa de CameraX y análisis de cada cuadro en un hilo propio. */
+@Composable
+fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val dueno = LocalLifecycleOwner.current
+    val hiloAnalisis = remember { Executors.newSingleThreadExecutor() }
+    DisposableEffect(Unit) {
+        onDispose {
+            val futuro = ProcessCameraProvider.getInstance(context)
+            futuro.addListener({
+                futuro.get().unbindAll()
+                hiloAnalisis.shutdown()
+            }, ContextCompat.getMainExecutor(context))
+        }
+    }
+    AndroidView(
+        factory = { ctx ->
+            // FIT_CENTER muestra el cuadro entero, igual que la foto congelada: así los recuadros calzan en ambos modos.
+            val vista = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+            val futuro = ProcessCameraProvider.getInstance(ctx)
+            futuro.addListener({
+                // Mismo formato 4:3 en la vista previa y en el análisis, para que los recuadros coincidan.
+                val formato = ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .build()
+                val vistaPrevia = Preview.Builder().setResolutionSelector(formato).build()
+                vistaPrevia.setSurfaceProvider(vista.surfaceProvider)
+                val analisis = ImageAnalysis.Builder()
+                    .setResolutionSelector(formato)
+                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                    .build()
+                analisis.setAnalyzer(hiloAnalisis, onImagen)
+                val proveedor = futuro.get()
+                proveedor.unbindAll()
+                proveedor.bindToLifecycle(dueno, CameraSelector.DEFAULT_BACK_CAMERA, vistaPrevia, analisis)
+            }, ContextCompat.getMainExecutor(ctx))
+            vista
+        },
+        modifier = modifier,
+    )
+}
+
+/**
+ * Dibuja cada detección escalada igual que la imagen debajo (encajada y centrada). anchoFoto y altoFoto son
+ * los de la foto original, porque los recuadros están en sus píxeles aunque se muestre una miniatura.
+ */
+@Composable
+fun CapaDetecciones(
+    anchoFoto: Int,
+    altoFoto: Int,
+    elementos: List<ElementoEvaluado>,
+    modifier: Modifier = Modifier,
+    conEtiquetas: Boolean = true,
+) {
+    Canvas(modifier) {
+        val escala = minOf(size.width / anchoFoto, size.height / altoFoto)
+        val dx = (size.width - anchoFoto * escala) / 2
+        val dy = (size.height - altoFoto * escala) / 2
+        val pincel = Paint().apply {
+            textSize = 14.sp.toPx()
+            typeface = Typeface.DEFAULT_BOLD
+            isAntiAlias = true
+        }
+        for (elemento in elementos) {
+            val r = elemento.deteccion.recuadro
+            val esquina = Offset(dx + r.x1.toFloat() * escala, dy + r.y1.toFloat() * escala)
+            val color = colorDe(elemento)
+            drawRect(
+                color = color,
+                topLeft = esquina,
+                size = Size(r.ancho.toFloat() * escala, r.alto.toFloat() * escala),
+                style = Stroke(width = 3.dp.toPx()),
+            )
+            if (!conEtiquetas) continue
+            pincel.color = color.toArgb()
+            pincel.setShadowLayer(4f, 0f, 0f, android.graphics.Color.BLACK)
+            drawContext.canvas.nativeCanvas.drawText(etiquetaDe(elemento), esquina.x, esquina.y - 6.dp.toPx(), pincel)
+        }
+    }
+}
+
+/** Rojo: algún incumplimiento. Verde: equipo que pasa. Amarillo: se muestra pero no se evalúa (obstáculos, letreros). */
+private fun colorDe(e: ElementoEvaluado): Color = when {
+    e.obstruido || e.pilotoEncendido == false || e.senalizado == false -> Color(0xFFFF5252)
+    e.deteccion.clase.categoria != null -> Color(0xFF69F0AE)
+    else -> Color(0xFFFFD740)
+}
+
+/** Ejemplos: "EXTINTOR 0.92 · vis 0.88 · LIBRE · con señal", "LUZ_EMERGENCIA 0.81 · LIBRE · piloto 0.07 ENCENDIDO". */
+private fun etiquetaDe(e: ElementoEvaluado): String {
+    val partes = mutableListOf("${e.deteccion.clase.name} ${dos(e.deteccion.confianza.toDouble())}")
+    e.visibilidad?.let { partes += "vis ${dos(it)}" }
+    if (e.deteccion.clase.categoria != null) partes += if (e.obstruido) "OBSTRUIDO" else "LIBRE"
+    e.fraccionPiloto?.let { partes += "piloto ${dos(it)} ${if (e.pilotoEncendido == true) "ENCENDIDO" else "APAGADO"}" }
+    e.senalizado?.let { partes += if (it) "con señal" else "SIN SEÑAL" }
+    return partes.joinToString(" · ")
+}
+
+private fun dos(valor: Double) = String.format(Locale.US, "%.2f", valor)

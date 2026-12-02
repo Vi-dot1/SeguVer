@@ -1,8 +1,5 @@
 package com.example.seguver.ui.prueba
 
-import android.graphics.Bitmap
-import android.graphics.Matrix
-import android.os.SystemClock
 import androidx.camera.core.ImageProxy
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -15,6 +12,7 @@ import com.example.seguver.conciliacion.Conciliacion
 import com.example.seguver.conciliacion.EquipoEsperado
 import com.example.seguver.datos.Categoria
 import com.example.seguver.deteccion.DetectorYolo
+import com.example.seguver.ui.camara.analizarCuadro
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,15 +58,10 @@ class PruebaViewModel(private val app: SeguVerApp) : ViewModel() {
             val detector = detector ?: return
             if (_estado.value.congelado) return
             try {
-                val foto = imagen.toBitmap().rotada(imagen.imageInfo.rotationDegrees)
-                val inicio = SystemClock.elapsedRealtime()
-                val detecciones = detector.detectar(foto)
-                val ms = SystemClock.elapsedRealtime() - inicio
-                val elementos = evaluar(foto, detecciones)
+                val cuadro = detector.analizarCuadro(imagen)
                 // Cada cuadro se concilia solo, como si fuera la única foto del punto.
-                val conciliacion = Conciliacion.conciliar(INVENTARIO_PRUEBA, listOf(CapturaEvaluada(1, elementos)))
-                val resultado = ResultadoPrueba(foto, elementos, ms, conciliacion)
-                _estado.update { it.copy(resultado = resultado, error = null) }
+                val conciliacion = Conciliacion.conciliar(INVENTARIO_PRUEBA, listOf(CapturaEvaluada(1, cuadro.elementos)))
+                _estado.update { it.copy(resultado = ResultadoPrueba(cuadro, conciliacion), error = null) }
             } catch (e: Exception) {
                 _estado.update { it.copy(error = "Error al analizar: ${e.message}") }
             }
@@ -91,16 +84,4 @@ class PruebaViewModel(private val app: SeguVerApp) : ViewModel() {
             initializer { PruebaViewModel(this[APPLICATION_KEY] as SeguVerApp) }
         }
     }
-}
-
-/**
- * El sensor entrega el cuadro acostado; se rota para que el modelo lo vea como lo ve el usuario.
- * Sin esto, ancho y alto quedan invertidos y la proporción del gabinete sale mal.
- */
-private fun Bitmap.rotada(grados: Int): Bitmap {
-    if (grados == 0) return this
-    val matriz = Matrix().apply { postRotate(grados.toFloat()) }
-    val rotada = Bitmap.createBitmap(this, 0, 0, width, height, matriz, true)
-    recycle()
-    return rotada
 }

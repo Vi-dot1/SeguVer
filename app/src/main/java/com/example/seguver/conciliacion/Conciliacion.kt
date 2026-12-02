@@ -31,6 +31,10 @@ object Conciliacion {
     fun mejorCaptura(capturas: List<CapturaEvaluada>, categoria: Categoria): CapturaEvaluada? =
         capturas.maxByOrNull { contar(it, categoria) }?.takeIf { contar(it, categoria) > 0 }
 
+    // Cuántos se vieron: el de la mejor foto, 0 si no aparece en ninguna.
+    fun detectados(capturas: List<CapturaEvaluada>, categoria: Categoria): Int =
+        mejorCaptura(capturas, categoria)?.let { contar(it, categoria) } ?: 0
+
     fun hallazgoDeInventario(esperado: EquipoEsperado, capturas: List<CapturaEvaluada>): Hallazgo? {
         val mejor = mejorCaptura(capturas, esperado.categoria)
             ?: return Hallazgo(esperado.id, ReglaHallazgo.ausente(esperado.categoria), null)

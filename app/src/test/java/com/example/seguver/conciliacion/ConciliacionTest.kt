@@ -120,4 +120,14 @@ class ConciliacionTest {
         val r = Conciliacion.conciliar(listOf(extintores(1), pulsador), listOf(captura(10, elemento(ClaseDeteccion.EXTINTOR))))
         assertEquals(listOf(Hallazgo(equipoId = 4, regla = ReglaHallazgo.ALARMA_AUSENTE, capturaId = null)), r.hallazgos)
     }
+
+    @Test
+    fun detectadosEsElMaximoEnUnaFotoYCeroSiNoAparece() {
+        val fotos = listOf(
+            captura(10, elemento(ClaseDeteccion.EXTINTOR)),
+            captura(11, elemento(ClaseDeteccion.EXTINTOR), elemento(ClaseDeteccion.EXTINTOR)),
+        )
+        assertEquals(2, Conciliacion.detectados(fotos, Categoria.EXTINTOR))
+        assertEquals(0, Conciliacion.detectados(fotos, Categoria.ALARMA))
+    }
 }
