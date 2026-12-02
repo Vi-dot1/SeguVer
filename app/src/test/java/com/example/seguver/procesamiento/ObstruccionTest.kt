@@ -42,13 +42,21 @@ class ObstruccionTest {
     }
 
     @Test
-    fun soloBieYExtintorTienenProporcionEsperada() {
+    fun soloBieExtintorYPulsadorTienenProporcionEsperada() {
         assertEquals(
             listOf(Umbrales.PROP_ESPERADA_BIE_VERTICAL, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL),
             Obstruccion.propsEsperadas(ClaseDeteccion.BIE),
         )
         assertEquals(listOf(Umbrales.PROP_ESPERADA_EXTINTOR), Obstruccion.propsEsperadas(ClaseDeteccion.EXTINTOR))
+        assertEquals(listOf(Umbrales.PROP_ESPERADA_PULSADOR), Obstruccion.propsEsperadas(ClaseDeteccion.PULSADOR))
         assertTrue(Obstruccion.propsEsperadas(ClaseDeteccion.LUZ_EMERGENCIA).isEmpty())
+    }
+
+    @Test
+    fun pulsadorTapadoMitadInferiorEstaObstruidoEnCaptura() {
+        // Pulsador de 66 x 100 del que solo se ve la mitad de arriba: 66 x 50, proporción 1.32, visibilidad 0.50.
+        val pulsador = Deteccion(ClaseDeteccion.PULSADOR, 0.9f, Recuadro(0.0, 0.0, 66.0, 50.0))
+        assertTrue(Obstruccion.estaObstruidoEnCaptura(pulsador, listOf(pulsador)))
     }
 
     @Test

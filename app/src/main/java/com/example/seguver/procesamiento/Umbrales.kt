@@ -25,6 +25,9 @@ object Umbrales {
     // Proporción ancho/alto del gabinete de extintor de frente: mediana de 42 etiquetados (cuartiles 0.44 a 0.53)
     const val PROP_ESPERADA_EXTINTOR = 0.48
 
+    // Proporción ancho/alto del pulsador de frente: mediana de 269 etiquetados (cuartiles 0.56 a 0.74)
+    const val PROP_ESPERADA_PULSADOR = 0.66
+
     // Parte del equipo que un obstáculo puede tapar antes de considerarlo obstruido. Provisional: sin medir
     const val FRACCION_CUBIERTA_MAX = 0.25
 
