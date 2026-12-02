@@ -2,16 +2,23 @@ package com.example.seguver.deteccion
 
 import android.graphics.Bitmap
 import org.opencv.objdetect.QRCodeDetector
+import org.json.JSONObject
 
-/** Lee el texto de un QR. No interpreta el JSON: eso le toca a quien use el texto. */
+/**
+ * Lee el texto de un QR usando el lector en OpenCV
+ */
 class LectorQr {
     private val detector = QRCodeDetector()
 
-    /** Texto del QR, o null si no hay ninguno legible en la imagen. */
-    fun leer(bitmap: Bitmap): String? {
+    /** JSON a partir del texto del QR,
+     * o un QR vacio si no hay ninguno legible en la imagen.
+     */
+    fun leer(bitmap: Bitmap): JSONObject {
         val rgb = bitmap.aMatRgb()
         try {
-            return detector.detectAndDecode(rgb).ifEmpty { null }
+            return JSONObject(
+                detector.detectAndDecode(rgb).ifEmpty {""}
+            )
         } finally {
             rgb.release()
         }
