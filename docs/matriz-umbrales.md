@@ -50,6 +50,23 @@ En OpenCV, H va de 0 a 179 y S, V de 0 a 255.
 | `PILOTO_HSV_MIN` / `PILOTO_HSV_MAX` | (40, 80, 150) – (85, 255, 255) | **Provisional**, rango de un piloto verde. Ajustar con fotos del piloto encendido y apagado. | — |
 | `PILOTO_FRACCION_MIN` | 0.05 | **Provisional**. Elegir entre la `fraccionEnRango` del grupo apagado y la del encendido (10–20 fotos de cada uno). | — |
 
+Una luz cuyo recuadro no tiene al menos `PILOTO_FRACCION_MIN` de píxeles en el rango del piloto queda **apagada**
+(`LuzPiloto.estaEncendida`). Es la opción por defecto a propósito: en el dataset no hay fotos de un piloto encendido,
+así que "no se ve el piloto" se trata como incumplimiento (`LUZ_PILOTO_APAGADO`) y no como conforme.
+
+## Gabinete BIE vacío (propuesto, todavía no está en `Umbrales.kt`)
+
+Un BIE sin manguera deja ver el fondo rojo del gabinete; la manguera (crema o blanca, según la luz) lo tapa.
+Se mide la **fracción de píxeles rojos** en el 60 % central del recuadro del BIE (así queda afuera el marco rojo).
+Rojo en HSV de OpenCV: H 0–10 o 170–179, S ≥ 120, V ≥ 70. La regla sería `fraccionRoja ≥ umbral → BIE_VACIO`.
+
+| Constante propuesta | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `BIE_FRACCION_ROJA_MIN` | 0.5 | Medido el 03-12 sobre los 228 recortes de `Manguera de Incendio` del dataset v3.1: los **4 vacíos** dan 0.96–1.00 y los **224 con manguera** dan mediana 0.07 y **máximo 0.20**. 0.5 queda en medio del hueco entre los dos grupos. Se descartó medir el color crema de la manguera: con poca luz muchas mangueras dan casi 0. | Recortes de BIE del dataset v3.1; vacíos: `cafetin_y_afuera_de_el_img_20261126_120747_794`, `_120751_598`, `video_vid_20261126_120801_0001`, `_0002` (un solo gabinete, el del cafetín) |
+
+Límite: los 4 vacíos son **el mismo gabinete**, sin vidrio. Un BIE vacío con el vidrio cerrado y mucho reflejo podría
+dar menos rojo; probar con el teléfono antes de confiar en el valor.
+
 ## Detección de pasos (PDR)
 
 Valores del documento del proyecto; se mueven a `Umbrales.kt` cuando se implemente el PDR.
