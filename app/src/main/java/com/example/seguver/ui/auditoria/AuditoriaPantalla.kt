@@ -1,5 +1,12 @@
 package com.example.seguver.ui.auditoria
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import androidx.core.content.FileProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalContext
+import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -53,6 +60,14 @@ fun AuditoriaPantalla(
     viewModel: AuditoriaViewModel = viewModel(factory = AuditoriaViewModel.Factory),
 ) {
     val auditoria by viewModel.auditoria.collectAsStateWithLifecycle()
+    val informe by viewModel.informe.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(informe.archivo) {
+        informe.archivo?.let {
+            abrirPdf(context, it)
+            viewModel.informeAbierto()
+        }
+    }
     var confirmarCierre by remember { mutableStateOf(false) }
     val actual = auditoria
     Scaffold(
@@ -64,8 +79,15 @@ fun AuditoriaPantalla(
             )
         },
         bottomBar = {
-            if (actual != null && !actual.cerrada) {
-                Botones(onElegirPunto = { onElegirPunto(actual.id) }, onCerrar = { confirmarCierre = true })
+            if (actual != null) {
+                Botones(
+                    abierta = !actual.cerrada,
+                    hayPuntos = actual.puntos.isNotEmpty(),
+                    informe = informe,
+                    onElegirPunto = { onElegirPunto(actual.id) },
+                    onCerrar = { confirmarCierre = true },
+                    onInforme = viewModel::generarInforme,
+                )
             }
         },
         containerColor = Colores.Fondo,
@@ -134,16 +156,51 @@ private fun TarjetaPunto(inspeccion: InspeccionResumen) {
 }
 
 @Composable
-private fun Botones(onElegirPunto: () -> Unit, onCerrar: () -> Unit) {
+private fun Botones(
+    abierta: Boolean,
+    hayPuntos: Boolean,
+    informe: EstadoInforme,
+    onElegirPunto: () -> Unit,
+    onCerrar: () -> Unit,
+    onInforme: () -> Unit,
+) {
     Column(
         Modifier.background(Color.White).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Button(onClick = onElegirPunto, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("Inspeccionar punto", fontSize = 16.sp)
+        if (abierta) {
+            Button(onClick = onElegirPunto, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
+                Text("Inspeccionar punto", fontSize = 16.sp)
+            }
         }
-        OutlinedButton(onClick = onCerrar, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("Cerrar auditoría", fontSize = 15.sp, color = Colores.Texto)
+        informe.error?.let { Text(it, fontSize = 13.sp, color = Color(0xFFB42318)) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                onClick = onInforme,
+                enabled = hayPuntos && !informe.generando,
+                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                shape = RoundedCornerShape(14.dp),
+            ) {
+                Text(if (informe.generando) "Generando…" else "Informe PDF", fontSize = 15.sp, color = Colores.Texto)
+            }
+            if (abierta) {
+                OutlinedButton(onClick = onCerrar, modifier = Modifier.weight(1f).heightIn(min = 48.dp), shape = RoundedCornerShape(14.dp)) {
+                    Text("Cerrar auditoría", fontSize = 15.sp, color = Colores.Texto)
+                }
+            }
         }
+    }
+}
+
+/** Abre el PDF con el visor del teléfono; si no hay ninguno, ofrece compartirlo (guardar en Archivos, Bluetooth…). */
+private fun abrirPdf(context: Context, archivo: File) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.archivos", archivo)
+    val ver = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/pdf").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(ver)
+    } catch (_: ActivityNotFoundException) {
+        val compartir = Intent(Intent.ACTION_SEND).setType("application/pdf")
+            .putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        context.startActivity(Intent.createChooser(compartir, "Compartir informe"))
     }
 }

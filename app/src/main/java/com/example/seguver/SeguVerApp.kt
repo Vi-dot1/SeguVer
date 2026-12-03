@@ -4,6 +4,7 @@ import android.app.Application
 import com.example.seguver.datos.AuditoriaRepositorio
 import com.example.seguver.datos.bd.SeguVerBD
 import com.example.seguver.deteccion.DetectorYolo
+import com.example.seguver.reporte.GeneradorInforme
 import org.opencv.android.OpenCVLoader
 
 class SeguVerApp : Application() {
@@ -16,6 +17,8 @@ class SeguVerApp : Application() {
     private val bd: SeguVerBD by lazy { SeguVerBD.crear(this) }
 
     val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(bd, filesDir) }
+
+    val informes: GeneradorInforme by lazy { GeneradorInforme(filesDir) }
 
     override fun onCreate() {
         super.onCreate()

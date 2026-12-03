@@ -205,7 +205,7 @@ private fun textoPiloto(e: ElementoEvaluado): String {
 
 /** Rojo: algún incumplimiento. Verde: equipo que pasa. Amarillo: se muestra pero no se evalúa (obstáculos, letreros). */
 private fun colorDe(e: ElementoEvaluado): Color = when {
-    e.obstruido || e.pilotoEncendido == false || e.senalizado == false -> Color(0xFFFF5252)
+    e.incumple -> Color(0xFFFF5252)
     e.deteccion.clase.categoria != null -> Color(0xFF69F0AE)
     else -> Color(0xFFFFD740)
 }

@@ -10,4 +10,7 @@ data class ElementoEvaluado(
     val fraccionPiloto: Double?,
     val pilotoEncendido: Boolean?,
     val senalizado: Boolean?,
-)
+) {
+    /** Alguna validación falló. Define el color rojo del recuadro en la cámara y en el informe. */
+    val incumple: Boolean get() = obstruido || pilotoEncendido == false || senalizado == false
+}

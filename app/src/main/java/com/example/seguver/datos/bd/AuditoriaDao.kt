@@ -20,6 +20,17 @@ data class FilaInspeccion(
 
 data class FilaHallazgo(val inspeccionId: Long, val regla: ReglaHallazgo)
 
+/** Una inspección con su punto y su ubicación, para el informe. */
+data class FilaInspeccionInforme(
+    val inspeccionId: Long,
+    val codigo: String,
+    val nombre: String,
+    val ubicacion: String,
+    val inicio: Long,
+    val cierre: Long,
+    val resultado: ResultadoInspeccion,
+)
+
 @Dao
 interface AuditoriaDao {
 
@@ -37,6 +48,41 @@ interface AuditoriaDao {
 
     @Query("SELECT inspeccion_id AS inspeccionId, regla FROM hallazgo")
     fun hallazgos(): Flow<List<FilaHallazgo>>
+
+    // ---------- Informe (todo lo de una auditoría, de una vez) ----------
+
+    @Query("SELECT * FROM auditoria WHERE id = :id")
+    suspend fun auditoria(id: Long): AuditoriaEntidad?
+
+    @Query(
+        """SELECT i.id AS inspeccionId, p.codigo, p.zona_especifica AS nombre, u.nombre AS ubicacion,
+                  i.inicio_inspeccion AS inicio, i.cierre_inspeccion AS cierre, i.resultado_derivado AS resultado
+           FROM inspeccion_punto i
+           JOIN punto_control p ON p.id = i.punto_control_id
+           JOIN ubicacion u ON u.id = p.ubicacion_id
+           WHERE i.auditoria_id = :auditoriaId ORDER BY i.cierre_inspeccion"""
+    )
+    suspend fun inspeccionesDeAuditoria(auditoriaId: Long): List<FilaInspeccionInforme>
+
+    @Query(
+        """SELECT c.* FROM captura_evidencia c JOIN inspeccion_punto i ON i.id = c.inspeccion_id
+           WHERE i.auditoria_id = :auditoriaId ORDER BY c.id"""
+    )
+    suspend fun capturasDeAuditoria(auditoriaId: Long): List<CapturaEvidenciaEntidad>
+
+    @Query(
+        """SELECT d.* FROM deteccion_modelo d
+           JOIN captura_evidencia c ON c.id = d.captura_id
+           JOIN inspeccion_punto i ON i.id = c.inspeccion_id
+           WHERE i.auditoria_id = :auditoriaId"""
+    )
+    suspend fun deteccionesDeAuditoria(auditoriaId: Long): List<DeteccionModeloEntidad>
+
+    @Query(
+        """SELECT h.* FROM hallazgo h JOIN inspeccion_punto i ON i.id = h.inspeccion_id
+           WHERE i.auditoria_id = :auditoriaId ORDER BY h.id"""
+    )
+    suspend fun hallazgosDeAuditoria(auditoriaId: Long): List<HallazgoEntidad>
 
     // ---------- Auditoría ----------
 

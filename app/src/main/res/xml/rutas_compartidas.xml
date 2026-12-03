@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo la carpeta de informes se puede compartir; las fotos y la base quedan privadas. -->
+<paths>
+    <files-path name="informes" path="informes/" />
+</paths>
