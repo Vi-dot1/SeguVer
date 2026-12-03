@@ -44,8 +44,8 @@ object Conciliacion {
         return null
     }
 
-    // Con `any`, dos extintores obstruidos en la misma foto dan un solo hallazgo: uno por equipo esperado y regla.
-    fun hallazgosDeCondicion(esperado: EquipoEsperado, captura: CapturaEvaluada): List<Hallazgo> {
+    // Las reglas que falla el equipo en una foto. Con `any`, dos extintores obstruidos en la misma foto son una regla.
+    fun reglasQueFallan(esperado: EquipoEsperado, captura: CapturaEvaluada): List<ReglaHallazgo> {
         val elementos = captura.elementos.filter { it.deteccion.clase.categoria == esperado.categoria }
         val reglas = mutableListOf<ReglaHallazgo>()
         if (elementos.any { it.obstruido }) {
@@ -57,7 +57,17 @@ object Conciliacion {
         if (elementos.any { it.pilotoEncendido == false }) {
             reglas += ReglaHallazgo.LUZ_PILOTO_APAGADO
         }
-        return reglas.map { Hallazgo(esperado.id, it, captura.id) }
+        return reglas
+    }
+
+    // Se revisan todas las fotos: si una sola muestra el problema, hay hallazgo, sin importar el orden en que se tomaron.
+    // Cada regla sale una vez por equipo esperado, con la primera foto que la muestra como evidencia.
+    fun hallazgosDeCondicion(esperado: EquipoEsperado, capturas: List<CapturaEvaluada>): List<Hallazgo> {
+        val evidencia = linkedMapOf<ReglaHallazgo, Long>()
+        for (captura in capturas) {
+            for (regla in reglasQueFallan(esperado, captura)) evidencia.putIfAbsent(regla, captura.id)
+        }
+        return evidencia.map { (regla, capturaId) -> Hallazgo(esperado.id, regla, capturaId) }
     }
 
     fun resultado(hallazgos: List<Hallazgo>): ResultadoInspeccion = when {
@@ -68,9 +78,7 @@ object Conciliacion {
 
     fun conciliar(esperados: List<EquipoEsperado>, capturas: List<CapturaEvaluada>): ResultadoConciliacion {
         val hallazgos = esperados.flatMap { esperado ->
-            val mejor = mejorCaptura(capturas, esperado.categoria)
-            val condicion = if (mejor == null) emptyList() else hallazgosDeCondicion(esperado, mejor)
-            listOfNotNull(hallazgoDeInventario(esperado, capturas)) + condicion
+            listOfNotNull(hallazgoDeInventario(esperado, capturas)) + hallazgosDeCondicion(esperado, capturas)
         }
         return ResultadoConciliacion(hallazgos, resultado(hallazgos))
     }

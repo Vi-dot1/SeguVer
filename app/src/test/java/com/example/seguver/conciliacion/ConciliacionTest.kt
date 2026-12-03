@@ -151,4 +151,22 @@ class ConciliacionTest {
         )
         assertTrue(r.hallazgos.isEmpty())
     }
+
+    @Test
+    fun unaCondicionEnCualquierFotoEsHallazgoConEsaFotoDeEvidencia() {
+        // Foto 10: el extintor libre. Foto 11: el mismo extintor con una silla delante. Las dos ven 1 extintor.
+        val libre = captura(10, elemento(ClaseDeteccion.EXTINTOR))
+        val tapado = captura(11, elemento(ClaseDeteccion.EXTINTOR, obstruido = true))
+        for (orden in listOf(listOf(libre, tapado), listOf(tapado, libre))) {
+            val r = Conciliacion.conciliar(listOf(extintores(1)), orden)
+            assertEquals(listOf(Hallazgo(1, ReglaHallazgo.EXTINTOR_OBSTRUIDO, 11)), r.hallazgos)
+        }
+    }
+
+    @Test
+    fun laMismaCondicionEnVariasFotosDaUnSoloHallazgo() {
+        val fotos = (10L..12L).map { captura(it, elemento(ClaseDeteccion.EXTINTOR, obstruido = true)) }
+        val r = Conciliacion.conciliar(listOf(extintores(1)), fotos)
+        assertEquals(listOf(Hallazgo(1, ReglaHallazgo.EXTINTOR_OBSTRUIDO, 10)), r.hallazgos)
+    }
 }
