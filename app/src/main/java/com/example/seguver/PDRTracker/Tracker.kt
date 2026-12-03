@@ -1,10 +1,12 @@
 package com.example.seguver.PDRTracker
 
+
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -12,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.pow
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -24,12 +27,10 @@ class Tracker(
     private val sensorManager: SensorManager =
         context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
 
+    private val stepDetector: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR)
     private val accelerometer: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
     private val rotationSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
     private val pressureSensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_PRESSURE)
-
-    // Distancia promedio por paso en metros
-    private val avgStepLength: Float = 0.72f
 
     // Estado de posicionamiento
     private var xPos: Float = 0f
@@ -46,9 +47,10 @@ class Tracker(
     private var filteredPressureHpa: Float = 0f
     private var currentAltitudeDelta: Float = 0f
 
-    // Detección de pasos por acelerómetro (Algoritmo estricto por rango y tiempo)
-    private var filteredAcc: Float = 0f
-    private var lastStepTimestampMs: Long = 0L
+    // Calibracion de largo de paso por acelerómetro
+    // (Modelo Weinberg)
+    private var maxAccRegistered: Float = 0f
+    private var minAccRegistered: Float = Float.MAX_VALUE
 
     // Matrices de rotación
     private val rotationMatrix = FloatArray(9)
@@ -69,19 +71,21 @@ class Tracker(
         currentAltitudeDelta = 0f
         baselinePressureHpa = null
         filteredPressureHpa = 0f
-        filteredAcc = 0f
-        lastStepTimestampMs = 0L
+        maxAccRegistered = 0f
+        minAccRegistered = Float.MAX_VALUE
         _status.value = ZoneStatus()
     }
 
     fun startTracking() {
         resetAnchor()
 
+        sensorManager.registerListener(this, stepDetector, SensorManager.SENSOR_DELAY_NORMAL)
         accelerometer?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
         }
+
         rotationSensor?.let {
-            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME)
+            sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
         }
         pressureSensor?.let {
             sensorManager.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL)
@@ -103,8 +107,12 @@ class Tracker(
         if (event == null) return
 
         when (event.sensor.type) {
+            Sensor.TYPE_STEP_DETECTOR -> {
+                onStepDetected()
+            }
+
             Sensor.TYPE_ACCELEROMETER -> {
-                processAccelerometerStep(event)
+                processAccelerometer(event)
             }
 
             Sensor.TYPE_ROTATION_VECTOR -> {
@@ -117,27 +125,14 @@ class Tracker(
         }
     }
 
-    private fun processAccelerometerStep(event: SensorEvent) {
+    private fun processAccelerometer(event: SensorEvent) {
         val x = event.values[0]
         val y = event.values[1]
         val z = event.values[2]
-        val rawMagnitude = sqrt((x * x) + (y * y) + (z * z))
+        val rawMagnitude = sqrt(x*x + z*z + y*y)
 
-        // Aceleración dinámica (sustraer la gravedad estándar de 9.81 m/s²)
-        val dynamicAcc = rawMagnitude - SensorManager.GRAVITY_EARTH
-
-        // Filtro EMA para la magnitud dinámica
-        filteredAcc = ACCEL_EMA_ALPHA * dynamicAcc + (1f - ACCEL_EMA_ALPHA) * filteredAcc
-
-        val eventTimeMs = event.timestamp / 1_000_000L
-        val timeSinceLastStep = eventTimeMs - lastStepTimestampMs
-
-        // Detección estricta: la aceleración dinámica debe estar acotada dentro del rango de caminata
-        // [STEP_THRESHOLD_MIN, STEP_THRESHOLD_MAX] y cumplir con el tiempo mínimo refractario
-        if (filteredAcc in STEP_THRESHOLD_MIN..STEP_THRESHOLD_MAX && timeSinceLastStep >= MIN_STEP_INTERVAL_MS) {
-            lastStepTimestampMs = eventTimeMs
-            onStepDetected()
-        }
+        if( rawMagnitude > maxAccRegistered ) maxAccRegistered = rawMagnitude
+        if( rawMagnitude < minAccRegistered ) minAccRegistered = rawMagnitude
     }
 
     /**
@@ -192,9 +187,20 @@ class Tracker(
 
     private fun onStepDetected() {
         val azimuth = smoothedAzimuth
-        xPos += avgStepLength * sin(azimuth)
-        yPos += avgStepLength * cos(azimuth)
+        val StepLength = calculateStepLength()
+        xPos += StepLength * sin(azimuth)
+        yPos += StepLength * cos(azimuth)
         emitState()
+    }
+
+    fun calculateStepLength(): Float {
+        // Obten la diferencia entre la aceleracion minima y maxima
+        val delta: Float = ( maxAccRegistered - minAccRegistered ).coerceAtLeast(0.1f)
+        val stepLength = (WEINBERG_K * delta.toDouble().pow(0.25)).toFloat()
+
+        maxAccRegistered = 0f
+        minAccRegistered = Float.MAX_VALUE
+        return stepLength.coerceIn(0.6f, 1.2f)
     }
 
     private fun emitState() {
@@ -209,19 +215,10 @@ class Tracker(
 
     companion object {
         // Aceleración dinámica mínima requerida para considerar un paso (en m/s²)
-        private const val STEP_THRESHOLD_MIN = 1.4f
-
-        // Aceleración dinámica máxima permitida para descartar sacudidas o caídas bruscas (en m/s²)
-        private const val STEP_THRESHOLD_MAX = 5.0f
-
-        // Intervalo mínimo entre pasos en milisegundos (evita contar dos veces el mismo paso)
-        private const val MIN_STEP_INTERVAL_MS = 450L
-
-        // Factor de suavizado EMA para la magnitud de aceleración
-        private const val ACCEL_EMA_ALPHA = 0.3f
+        private const val WEINBERG_K = 0.5f
 
         // Factor de suavizado EMA para el azimut (rumbo)
-        private const val AZIMUTH_EMA_ALPHA = 0.2f
+        private const val AZIMUTH_EMA_ALPHA = 0.9f
 
         // Factor de suavizado EMA para la presión barométrica
         private const val PRESSURE_EMA_ALPHA = 0.05f
