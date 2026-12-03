@@ -2,18 +2,26 @@ package com.example.seguver.datos
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import androidx.room.withTransaction
 import com.example.seguver.conciliacion.ResultadoConciliacion
+import com.example.seguver.datos.bd.AuditoriaEntidad
+import com.example.seguver.datos.bd.CapturaEvidenciaEntidad
+import com.example.seguver.datos.bd.DeteccionModeloEntidad
+import com.example.seguver.datos.bd.EstadoAuditoria
+import com.example.seguver.datos.bd.HallazgoEntidad
+import com.example.seguver.datos.bd.InspeccionPuntoEntidad
+import com.example.seguver.datos.bd.InventarioEsperadoEntidad
+import com.example.seguver.datos.bd.MetodoAcceso
+import com.example.seguver.datos.bd.PuntoControlEntidad
+import com.example.seguver.datos.bd.SeguVerBD
+import com.example.seguver.datos.bd.UbicacionEntidad
 import com.example.seguver.procesamiento.ElementoEvaluado
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.util.concurrent.atomic.AtomicLong
 
 /** Una foto del punto. ruta: relativa a filesDir (AGENTS.md §4); ancho y alto de la foto original, para escalar los recuadros. */
 data class CapturaGuardada(
@@ -24,50 +32,121 @@ data class CapturaGuardada(
     val elementos: List<ElementoEvaluado>,
 )
 
-data class InspeccionPunto(
-    val punto: PuntoControl,
+/** Un punto ya inspeccionado, como lo muestran las listas. */
+data class InspeccionResumen(
+    val codigo: String,
+    val nombre: String,
     val hora: Long,
-    val capturas: List<CapturaGuardada>,
-    val conciliacion: ResultadoConciliacion,
+    val resultado: ResultadoInspeccion,
+    val reglas: List<ReglaHallazgo>,
 )
 
 data class Auditoria(
     val id: Long,
     val inicio: Long,
-    val cerrada: Boolean = false,
-    val puntos: List<InspeccionPunto> = emptyList(),
+    val cerrada: Boolean,
+    val puntos: List<InspeccionResumen>,
 ) {
-    fun cuantos(resultado: ResultadoInspeccion): Int = puntos.count { it.conciliacion.resultado == resultado }
+    fun cuantos(resultado: ResultadoInspeccion): Int = puntos.count { it.resultado == resultado }
 }
 
 /**
- * Auditorías y fotos. Por ahora en memoria: se pierden al cerrar la app. Las pantallas solo usan estas
- * funciones, así que al pasar a Room cambia esta clase y nada más.
+ * Auditorías y fotos. Las pantallas no conocen Room: ven estas funciones y los modelos de arriba.
+ * Orquesta; las decisiones (hallazgos, resultado) ya vienen hechas por la conciliación.
  */
-class AuditoriaRepositorio(private val filesDir: File) {
+class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File) {
 
-    private val _auditorias = MutableStateFlow<List<Auditoria>>(emptyList())
-    val auditorias: StateFlow<List<Auditoria>> = _auditorias.asStateFlow()
+    private val dao = bd.auditorias()
 
-    private val siguienteId = AtomicLong(1)
+    /** Arma las auditorías con sus puntos a partir de tres consultas que Room vuelve a emitir cuando algo cambia. */
+    val auditorias: Flow<List<Auditoria>> = combine(dao.auditorias(), dao.inspecciones(), dao.hallazgos()) { auds, insps, halls ->
+        val reglas = halls.groupBy({ it.inspeccionId }, { it.regla })
+        val porAuditoria = insps.groupBy { it.auditoriaId }
+        auds.map { a ->
+            val puntos = porAuditoria[a.id].orEmpty().map {
+                InspeccionResumen(it.codigo, it.nombre, it.hora, it.resultado, reglas[it.inspeccionId].orEmpty())
+            }
+            Auditoria(a.id, a.fechaInicio, a.estado == EstadoAuditoria.CERRADA, puntos)
+        }
+    }
 
     fun auditoria(id: Long): Flow<Auditoria?> = auditorias.map { lista -> lista.find { it.id == id } }
 
-    fun nueva(): Long {
-        val id = siguienteId.getAndIncrement()
-        _auditorias.update { it + Auditoria(id, System.currentTimeMillis()) }
-        return id
+    suspend fun nueva(): Long = dao.insertar(AuditoriaEntidad(fechaInicio = System.currentTimeMillis()))
+
+    suspend fun cerrar(auditoriaId: Long) = dao.cerrar(auditoriaId, System.currentTimeMillis())
+
+    /**
+     * Guarda la inspección de un punto en una sola transacción: si algo falla no queda nada a medias.
+     * Repetir un punto reemplaza su inspección anterior (y borra sus fotos del disco).
+     */
+    suspend fun guardarPunto(
+        auditoriaId: Long,
+        punto: PuntoControl,
+        metodo: MetodoAcceso,
+        inicio: Long,
+        capturas: List<CapturaGuardada>,
+        conciliacion: ResultadoConciliacion,
+    ) {
+        val fotosViejas = bd.withTransaction {
+            val ubicacionId = ubicacion(punto.ubicacion)
+            dao.asignarUbicacion(auditoriaId, ubicacionId)
+            val puntoId = guardarCatalogo(punto, ubicacionId)
+            val inventarioPorCategoria = dao.inventario(puntoId).associateBy { it.categoria }
+
+            val viejas = dao.rutasDeInspeccion(auditoriaId, puntoId)
+            dao.borrarInspeccion(auditoriaId, puntoId)
+            val inspeccionId = dao.insertar(
+                InspeccionPuntoEntidad(
+                    auditoriaId = auditoriaId, puntoControlId = puntoId, inicio = inicio,
+                    cierre = System.currentTimeMillis(), metodoAcceso = metodo, resultado = conciliacion.resultado,
+                )
+            )
+            // La conciliación numera las capturas 1, 2, 3…; en la base cada una recibe su propio id.
+            val idCaptura = capturas.associate { c ->
+                val id = dao.insertar(CapturaEvidenciaEntidad(0, inspeccionId, c.ruta, c.ancho, c.alto, System.currentTimeMillis()))
+                dao.insertarDetecciones(c.elementos.map { it.aEntidad(id) })
+                c.id to id
+            }
+            val categoriaDeEquipo = punto.equipos.associate { it.id to it.categoria }
+            dao.insertarHallazgos(conciliacion.hallazgos.map { h ->
+                HallazgoEntidad(
+                    inspeccionId = inspeccionId,
+                    inventarioId = checkNotNull(inventarioPorCategoria[categoriaDeEquipo[h.equipoId]]).id,
+                    regla = h.regla,
+                    capturaEvidenciaId = h.capturaId?.let { idCaptura[it] },
+                )
+            })
+            viejas
+        }
+        withContext(Dispatchers.IO) { fotosViejas.forEach { File(filesDir, it).delete() } }
     }
 
-    /** Volver a inspeccionar un punto reemplaza su resultado anterior. */
-    fun guardarPunto(auditoriaId: Long, inspeccion: InspeccionPunto) = cambiar(auditoriaId) { a ->
-        a.copy(puntos = a.puntos.filter { it.punto.codigo != inspeccion.punto.codigo } + inspeccion)
-    }
+    private suspend fun ubicacion(nombre: String): Long =
+        dao.idUbicacion(nombre) ?: dao.insertar(UbicacionEntidad(nombre = nombre, fechaCreacion = System.currentTimeMillis()))
 
-    fun cerrar(auditoriaId: Long) = cambiar(auditoriaId) { it.copy(cerrada = true) }
-
-    private fun cambiar(id: Long, cambio: (Auditoria) -> Auditoria) {
-        _auditorias.update { lista -> lista.map { if (it.id == id) cambio(it) else it } }
+    /**
+     * El catálogo se arma con los QR: el punto y su inventario se guardan o actualizan por clave natural
+     * (codigo; punto + categoría), así conservan su id y las auditorías anteriores siguen apuntando a ellos.
+     */
+    private suspend fun guardarCatalogo(punto: PuntoControl, ubicacionId: Long): Long {
+        val existente = dao.punto(punto.codigo)
+        val puntoId = if (existente == null) {
+            dao.insertar(PuntoControlEntidad(ubicacionId = ubicacionId, codigo = punto.codigo, nombre = punto.nombre))
+        } else {
+            dao.actualizar(existente.copy(ubicacionId = ubicacionId, nombre = punto.nombre))
+            existente.id
+        }
+        val actual = dao.inventario(puntoId).associateBy { it.categoria }
+        for (e in punto.equipos) {
+            val fila = actual[e.categoria]
+            if (fila == null) {
+                dao.insertar(InventarioEsperadoEntidad(0, puntoId, e.categoria, e.cantidad, e.requiereSenalizacion))
+            } else {
+                dao.actualizar(fila.copy(cantidadEsperada = e.cantidad, requiereSenalizacion = e.requiereSenalizacion))
+            }
+        }
+        return puntoId
     }
 
     /** Escribe la foto en JPEG y devuelve su ruta relativa. */
@@ -84,3 +163,15 @@ class AuditoriaRepositorio(private val filesDir: File) {
         BitmapFactory.decodeFile(File(filesDir, ruta).path, BitmapFactory.Options().apply { inSampleSize = 4 })
     }
 }
+
+private fun ElementoEvaluado.aEntidad(capturaId: Long) = DeteccionModeloEntidad(
+    capturaId = capturaId,
+    clase = deteccion.clase,
+    confianza = deteccion.confianza,
+    x1 = deteccion.recuadro.x1, y1 = deteccion.recuadro.y1, x2 = deteccion.recuadro.x2, y2 = deteccion.recuadro.y2,
+    visibilidad = visibilidad,
+    obstruido = obstruido,
+    fraccionPiloto = fraccionPiloto,
+    pilotoEncendido = pilotoEncendido,
+    senalizado = senalizado,
+)

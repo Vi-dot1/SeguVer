@@ -13,6 +13,7 @@ import com.example.seguver.datos.AuditoriaRepositorio
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Lo usan la pantalla de la auditoría y la de elegir punto. El id llega en la ruta ("auditoria/{auditoriaId}"). */
 class AuditoriaViewModel(guardado: SavedStateHandle, private val repositorio: AuditoriaRepositorio) : ViewModel() {
@@ -22,7 +23,9 @@ class AuditoriaViewModel(guardado: SavedStateHandle, private val repositorio: Au
     val auditoria: StateFlow<Auditoria?> = repositorio.auditoria(auditoriaId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun cerrar() = repositorio.cerrar(auditoriaId)
+    fun cerrar() {
+        viewModelScope.launch { repositorio.cerrar(auditoriaId) }
+    }
 
     companion object {
         val Factory = viewModelFactory {

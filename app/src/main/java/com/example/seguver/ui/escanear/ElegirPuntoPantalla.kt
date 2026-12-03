@@ -48,7 +48,7 @@ fun ElegirPuntoPantalla(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             items(PuntosDemo.lista, key = { it.codigo }) { punto ->
-                val anterior = auditoria?.puntos?.find { it.punto.codigo == punto.codigo }?.conciliacion?.resultado
+                val anterior = auditoria?.puntos?.find { it.codigo == punto.codigo }?.resultado
                 TarjetaPunto(punto, anterior, onClick = { onPuntoElegido(viewModel.auditoriaId, punto.codigo) })
             }
         }

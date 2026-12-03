@@ -10,8 +10,10 @@ import com.example.seguver.datos.Auditoria
 import com.example.seguver.datos.AuditoriaRepositorio
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** enCurso: la auditoría abierta, si hay. Solo se trabaja una a la vez. cerradas: la más reciente primero. */
 data class EstadoInicio(val enCurso: Auditoria? = null, val cerradas: List<Auditoria> = emptyList())
@@ -27,8 +29,16 @@ class InicioViewModel(private val repositorio: AuditoriaRepositorio) : ViewModel
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EstadoInicio())
 
-    /** Devuelve el id de la auditoría en curso, creándola si no hay una. */
-    fun abrirOCrear(): Long = estado.value.enCurso?.id ?: repositorio.nueva()
+    /**
+     * Entrega el id de la auditoría en curso, creándola si no hay una. Lee la base y no `estado`, porque
+     * `estado` puede no haber cargado todavía y se crearía una segunda auditoría en curso.
+     */
+    fun abrirOCrear(onListo: (Long) -> Unit) {
+        viewModelScope.launch {
+            val enCurso = repositorio.auditorias.first().find { !it.cerrada }
+            onListo(enCurso?.id ?: repositorio.nueva())
+        }
+    }
 
     companion object {
         val Factory = viewModelFactory {

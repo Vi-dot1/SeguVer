@@ -2,6 +2,7 @@ package com.example.seguver
 
 import android.app.Application
 import com.example.seguver.datos.AuditoriaRepositorio
+import com.example.seguver.datos.bd.SeguVerBD
 import com.example.seguver.deteccion.DetectorYolo
 import org.opencv.android.OpenCVLoader
 
@@ -11,7 +12,10 @@ class SeguVerApp : Application() {
     // lazy: se crea la primera vez que alguien lo pide, y quien lo pide debe hacerlo fuera del hilo principal.
     val detector: DetectorYolo by lazy { DetectorYolo(this) }
 
-    val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(filesDir) }
+    // Una sola base para toda la app: Room recomienda no abrir dos conexiones al mismo archivo.
+    private val bd: SeguVerBD by lazy { SeguVerBD.crear(this) }
+
+    val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(bd, filesDir) }
 
     override fun onCreate() {
         super.onCreate()

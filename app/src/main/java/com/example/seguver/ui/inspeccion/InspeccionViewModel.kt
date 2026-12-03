@@ -17,9 +17,9 @@ import com.example.seguver.conciliacion.Hallazgo
 import com.example.seguver.conciliacion.ResultadoConciliacion
 import com.example.seguver.datos.AuditoriaRepositorio
 import com.example.seguver.datos.CapturaGuardada
-import com.example.seguver.datos.InspeccionPunto
 import com.example.seguver.datos.PuntoControl
 import com.example.seguver.datos.PuntosDemo
+import com.example.seguver.datos.bd.MetodoAcceso
 import com.example.seguver.deteccion.DetectorYolo
 import com.example.seguver.ui.camara.CuadroAnalizado
 import com.example.seguver.ui.camara.analizarCuadro
@@ -60,6 +60,8 @@ class InspeccionViewModel(
 
     private val auditoriaId: Long = checkNotNull(guardado["auditoriaId"])
     private val punto: PuntoControl = checkNotNull(PuntosDemo.buscar(checkNotNull(guardado["codigo"])))
+
+    private val inicio = System.currentTimeMillis()
 
     private val _estado = MutableStateFlow(EstadoInspeccion(punto))
     val estado: StateFlow<EstadoInspeccion> = _estado.asStateFlow()
@@ -141,8 +143,15 @@ class InspeccionViewModel(
     fun guardar() {
         val estado = _estado.value
         val conciliacion = estado.conciliacion ?: return
-        repositorio.guardarPunto(auditoriaId, InspeccionPunto(punto, System.currentTimeMillis(), estado.capturas, conciliacion))
-        _estado.update { it.copy(guardado = true) }
+        viewModelScope.launch {
+            try {
+                // CODIGO: mientras no esté la lectura del QR, el punto se elige de la lista.
+                repositorio.guardarPunto(auditoriaId, punto, MetodoAcceso.CODIGO, inicio, estado.capturas, conciliacion)
+                _estado.update { it.copy(guardado = true) }
+            } catch (e: Exception) {
+                _estado.update { it.copy(error = "No se pudo guardar el punto: ${e.message}") }
+            }
+        }
     }
 
     companion object {

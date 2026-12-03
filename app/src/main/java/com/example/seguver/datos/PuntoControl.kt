@@ -2,8 +2,16 @@ package com.example.seguver.datos
 
 import com.example.seguver.conciliacion.EquipoEsperado
 
-/** Un punto de control y lo que debe haber en él. En la demo llega en el JSON del QR pegado en la pared. */
-data class PuntoControl(val codigo: String, val nombre: String, val equipos: List<EquipoEsperado>)
+/**
+ * Un punto de control y lo que debe haber en él. En la demo llega en el JSON del QR pegado en la pared.
+ * ubicacion: el edificio o sede; agrupa los puntos en la tabla ubicacion.
+ */
+data class PuntoControl(
+    val codigo: String,
+    val nombre: String,
+    val equipos: List<EquipoEsperado>,
+    val ubicacion: String = "Campus",
+)
 
 /**
  * Puntos de ejemplo mientras no esté la lectura del QR (`leerPunto`). Cuando esté, la pantalla de escanear

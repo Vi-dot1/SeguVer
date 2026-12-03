@@ -65,7 +65,7 @@ fun InicioPantalla(
         }
         Column(Modifier.background(Color.White).navigationBarsPadding().padding(20.dp)) {
             Button(
-                onClick = { onAbrirAuditoria(viewModel.abrirOCrear()) },
+                onClick = { viewModel.abrirOCrear(onAbrirAuditoria) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {

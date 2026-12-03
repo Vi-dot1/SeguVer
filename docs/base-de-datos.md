@@ -1,117 +1,119 @@
 # Base de datos local (Room / SQLite)
 
-Diagrama editable: [`base-de-datos.drawio`](base-de-datos.drawio).
+Son las 8 tablas del informe de la Fase 2 (Figura 1). Código: `datos/bd/` (entidades, DAO y `SeguVerBD`) y
+`datos/AuditoriaRepositorio.kt`. Esquema exportado: `app/schemas/com.example.seguver.datos.bd.SeguVerBD/1.json`.
 
 ## Diagrama de relaciones
 
 ```mermaid
 erDiagram
-    zona ||--o{ punto_control : "agrupa"
-    punto_control ||--o{ inventario_esperado : "debe tener"
-    punto_control ||--o{ foto_referencia : "se ve como"
-    inventario_esperado |o--o{ foto_referencia : "se ve como"
-    punto_control ||--o{ inspeccion_punto : "se revisa en"
-    auditoria ||--o{ inspeccion_punto : "incluye"
-    inspeccion_punto ||--o{ captura : "registra"
-    captura ||--o{ deteccion : "contiene"
-    inspeccion_punto ||--o{ hallazgo : "genera"
+    ubicacion ||--o{ punto_control : "contiene"
+    ubicacion |o--o{ auditoria : "se audita en"
+    punto_control ||--o{ inventario_esperado : "define"
+    punto_control ||--o{ inspeccion_punto : "se evalúa en"
+    auditoria ||--o{ inspeccion_punto : "comprende"
+    inspeccion_punto ||--o{ captura_evidencia : "registra"
+    captura_evidencia ||--o{ deteccion_modelo : "contiene"
+    inspeccion_punto ||--o{ hallazgo : "consolida"
     inventario_esperado ||--o{ hallazgo : "incumple"
-    inventario_esperado |o--o{ deteccion : "conciliacion"
-    captura |o--o{ hallazgo : "evidencia"
+    captura_evidencia |o--o{ hallazgo : "evidencia"
 
-    zona {
+    ubicacion {
         INTEGER id PK
-        TEXT nombre
+        TEXT nombre UK
+        INTEGER fecha_creacion "epoch ms"
     }
     punto_control {
         INTEGER id PK
-        TEXT codigo_qr UK
-        INTEGER zona_id FK
-        TEXT nombre
-        TEXT descripcion_ubicacion
-    }
-    foto_referencia {
-        INTEGER id PK
-        INTEGER punto_id FK
-        INTEGER inventario_esperado_id FK "null = foto general del punto"
-        TEXT ruta "relativa a assets/"
-        TEXT angulo "frontal, lateral..."
-        TEXT descripcion
+        INTEGER ubicacion_id FK
+        TEXT codigo UK "el del QR, también código de contingencia"
+        TEXT zona_especifica "nombre del punto"
     }
     inventario_esperado {
         INTEGER id PK
-        INTEGER punto_id FK "UK(punto_id, categoria)"
+        INTEGER punto_control_id FK "UK(punto_control_id, categoria)"
         TEXT categoria "enum Categoria"
-        INTEGER cantidad
-        REAL altura_min_m
-        REAL altura_max_m
+        INTEGER cantidad_esperada
         INTEGER requiere_senalizacion "bool"
     }
     auditoria {
         INTEGER id PK
-        INTEGER inicio "epoch ms"
-        INTEGER fin "epoch ms, null si en curso"
-        TEXT inspector
+        INTEGER ubicacion_id FK "null hasta el primer punto"
+        TEXT auditor_nombre
+        INTEGER fecha_inicio "epoch ms"
+        INTEGER fecha_fin "epoch ms, null si en curso"
         TEXT estado "EN_CURSO | CERRADA"
-        TEXT ruta_pdf "null hasta generar"
     }
     inspeccion_punto {
         INTEGER id PK
-        INTEGER auditoria_id FK "UK(auditoria_id, punto_id)"
-        INTEGER punto_id FK
-        INTEGER fecha_hora "epoch ms"
-        TEXT resultado "CONFORME | PARCIAL | NO_CONFORME"
+        INTEGER auditoria_id FK "UK(auditoria_id, punto_control_id)"
+        INTEGER punto_control_id FK
+        INTEGER inicio_inspeccion "epoch ms"
+        INTEGER cierre_inspeccion "epoch ms"
+        TEXT metodo_acceso "QR | CODIGO"
+        TEXT resultado_derivado "CONFORME | PARCIAL | NO_CONFORME"
     }
-    captura {
+    captura_evidencia {
         INTEGER id PK
         INTEGER inspeccion_id FK
-        TEXT ruta_imagen "relativa a filesDir"
-        TEXT ruta_anotada "relativa a filesDir"
-        REAL pitch
-        REAL roll
-        INTEGER fecha_hora "epoch ms"
+        TEXT ruta_archivo_local "relativa a filesDir"
+        INTEGER ancho "px"
+        INTEGER alto "px"
+        INTEGER timestamp_captura "epoch ms"
     }
-    deteccion {
+    deteccion_modelo {
         INTEGER id PK
         INTEGER captura_id FK
-        TEXT clase "enum ClaseDeteccion"
-        REAL confianza
-        REAL x1 "bbox normalizado 0..1"
-        REAL y1
-        REAL x2
-        REAL y2
-        INTEGER inventario_esperado_id FK "null si no es inventario"
+        TEXT clase_deteccion "enum ClaseDeteccion"
+        REAL confianza_score
+        REAL bbox_x_min "px de la foto"
+        REAL bbox_y_min
+        REAL bbox_x_max
+        REAL bbox_y_max
+        REAL desviacion_tl "visibilidad por proporción, null si no aplica"
+        INTEGER obstruido "bool"
+        REAL fraccion_piloto "null si no es luz"
+        INTEGER piloto_encendido "bool, null si no es luz"
+        INTEGER senalizado "bool, null si no aplica"
     }
     hallazgo {
         INTEGER id PK
-        INTEGER inspeccion_id FK "UK(inspeccion_id, inventario_esperado_id, regla_codigo)"
-        INTEGER inventario_esperado_id FK
-        TEXT regla_codigo "enum ReglaHallazgo"
-        REAL valor_medido "IoU, V de HSV, altura..."
-        REAL umbral_aplicado
-        INTEGER captura_evidencia_id FK "null si AUSENTE"
+        INTEGER inspeccion_id FK "UK(inspeccion_id, inventario_id, regla)"
+        INTEGER inventario_id FK
+        TEXT regla "enum ReglaHallazgo"
+        INTEGER captura_evidencia_id FK "null si es una ausencia"
     }
 ```
 
 ## Notas
 
-- **Dos ejes.** `punto_control` (qué debe haber y dónde, fijo) y `auditoria` (cuándo se revisó). `inspeccion_punto` es el cruce de ambos y de ella cuelga todo lo observado.
-- **Inventario esperado vs. detectado.** `inventario_esperado` se carga desde `assets/seed/catalogo.json` (ver «Carga del catálogo»); `deteccion` es el inventario detectado (más obstáculos y señalización). Cómo se comparan está en «Conciliación».
-- **Sin duplicados.** La restricción única de `hallazgo` garantiza un solo hallazgo por equipo y tipo en cada inspección, aunque se tomen varias fotos.
-- **El punto debe coincidir.** `foto_referencia`, `deteccion` y `hallazgo` llegan al punto por dos caminos (su `punto_id` o su inspección, y su `inventario_esperado_id`), y la base no impide que apunten a puntos distintos. Lo garantiza el código: la carga del catálogo rechaza una foto cuyo `inventario_esperado` es de otro punto, y la conciliación solo enlaza detecciones y hallazgos con el inventario del punto inspeccionado. Ambos casos llevan su test.
-- **Fuera de la base.** `Categoria`, `ClaseDeteccion` y `ReglaHallazgo` son `enum` de Kotlin; la base guarda su `.name` como TEXT (nunca el ordinal). Las imágenes viven en disco y la base guarda rutas relativas.
+- **Dos grupos.** *Catálogo* (`ubicacion`, `punto_control`, `inventario_esperado`): qué debe haber en cada punto.
+  *Operación* (`auditoria` y lo que cuelga de ella): lo que se observó en cada auditoría.
+- **El catálogo se arma con los QR.** No hay datos precargados: al guardar la inspección de un punto, su ubicación,
+  el punto y su inventario (que vienen en el JSON del QR) se insertan o se actualizan por clave natural
+  (`ubicacion.nombre`, `punto_control.codigo`, `(punto, categoria)`). Así conservan su `id` y las auditorías
+  anteriores siguen apuntando a ellos. Una categoría que desaparece del QR no se borra, porque tiene historial.
+- **Guardar un punto es una transacción** (`AuditoriaRepositorio.guardarPunto`): catálogo, inspección, capturas,
+  detecciones y hallazgos se escriben juntos o no se escribe nada.
+- **Repetir un punto lo reemplaza.** Se borra la inspección anterior de ese punto en esa auditoría; por `CASCADE`
+  se borran también sus capturas, detecciones y hallazgos, y la app borra sus fotos del disco.
+- **Sin duplicados.** La restricción única de `hallazgo` garantiza un solo hallazgo por equipo esperado y regla en
+  cada inspección, aunque se tomen varias fotos.
+- **Nada se copia de los enum.** La descripción, la norma y la criticidad de un hallazgo salen de `ReglaHallazgo`;
+  la categoría y la cantidad esperada, de su fila de `inventario_esperado`. Los enum se guardan por nombre (TEXT),
+  nunca por posición.
+- **Las fotos viven en disco** (`filesDir/capturas/`) y la base guarda la ruta relativa, nunca la imagen.
 
-## Fotos de referencia: por qué van en su propia tabla
+### Diferencias con la Figura 1 del informe
 
-Una foto de referencia muestra cómo debe verse un punto de control o uno de sus equipos cuando está en regla. Se usa en la pantalla de inspección (para que el inspector encuadre igual) y en el PDF, junto a la foto anotada de la auditoría.
-
-Se separan de `punto_control` porque la relación es **uno a muchos**:
-
-1. **Varios ángulos por punto.** Un mismo punto se fotografía de frente, de lado o desde lejos. Una columna en `punto_control` solo admite una foto; repetir columnas (`foto_1`, `foto_2`, …) fija un máximo arbitrario y deja columnas vacías.
-2. **Fotos de un equipo concreto.** Un punto puede tener un extintor y una alarma. `inventario_esperado_id` permite asociar la foto a uno de ellos (null = vista general del punto), y así el PDF compara cada hallazgo con la referencia del equipo afectado. Esto no se podría expresar con una columna en `punto_control`.
-3. **Datos propios de cada foto.** `angulo` y `descripcion` pertenecen a la foto, no al punto.
-
-Los archivos viven en `app/src/main/assets/referencias/` y la tabla guarda la ruta relativa. Pueden ser fotos escogidas del dataset de la Fase 1; `dataset/manifest.csv` las marca con `es_referencia` para mantener la trazabilidad, pero la app nunca lee la carpeta `dataset/`.
+| Informe | Implementado | Por qué |
+|---|---|---|
+| Claves `string` | `INTEGER` autoincremental | Es lo que genera Room y ocupa menos |
+| `codigo_qr_hash` y `codigo_contingencia` | Un solo `codigo` | El código impreso en el QR (CE-01) sirve también para elegir el punto a mano |
+| `hallazgo.categoria`, `cantidad_esperada`, `nivel_criticidad`, `descripcion_tecnica` | `inventario_id` y `regla` | Se obtienen de la fila de inventario y del enum; copiarlos permitiría que se contradigan |
+| `captura_evidencia` sin tamaño | `ancho` y `alto` | Para dibujar los recuadros sobre la foto en la app y en el PDF |
+| `deteccion_modelo` con `desviacion_tl` | Además `obstruido`, `fraccion_piloto`, `piloto_encendido`, `senalizado` | Guarda lo que midió cada validación, para poder explicar cada hallazgo |
+| `ubicacion.direccion` | No está | Ningún QR la trae todavía |
 
 ## Conciliación
 
@@ -119,31 +121,21 @@ Se ejecuta después de cada captura de un punto, sobre **todas** las capturas de
 
 1. **Cuántos se detectaron.** Para cada fila de `inventario_esperado` del punto, lo detectado es el **máximo de detecciones de esa categoría en una sola captura** (detecciones cuya `clase.categoria` coincide y con confianza ≥ el umbral). No se suman capturas: tres fotos del mismo extintor son un extintor, no tres.
 2. **Hallazgos de inventario.** Detectados = 0 → hallazgo `*_AUSENTE` (sin captura de evidencia). 0 < detectados < `cantidad` → hallazgo `*_INCOMPLETO` (evidencia: la captura con más detecciones). Detectados ≥ `cantidad` → ninguno.
-3. **Hallazgos de condición.** Sobre las detecciones de inventario se aplican las validaciones (obstrucción, señalización, altura, piloto, puerta del BIE, cerradura). Cada regla que falla crea su hallazgo con `valor_medido`, `umbral_aplicado` y la captura que lo evidencia.
-4. **Se recalcula, no se acumula.** En una misma transacción se borran los hallazgos de la inspección y se insertan los nuevos. Así, si una foto posterior encuentra el extintor que la anterior no vio, el `*_AUSENTE` desaparece. La restricción única sigue impidiendo duplicados dentro de un mismo cálculo.
+3. **Hallazgos de condición.** Sobre las detecciones de inventario se aplican las validaciones (obstrucción, señalización, altura, piloto, puerta del BIE, cerradura). Cada regla que falla crea su hallazgo con la captura que lo evidencia; lo medido queda en `deteccion_modelo`.
+4. **Se recalcula, no se acumula.** La conciliación corre sobre todas las fotos tomadas hasta ese momento, y al guardar el punto se reemplaza su inspección completa. Así, si una foto posterior encuentra el extintor que la anterior no vio, el `*_AUSENTE` desaparece. La restricción única sigue impidiendo duplicados dentro de un mismo cálculo.
 5. **Resultado.** Se deriva de los hallazgos (ver «Estados»).
 
 ## Estados
 
 | Tabla | Campo | Valores | Significado |
 |---|---|---|---|
-| `foto_referencia` | — | sin estado | Es catálogo de solo lectura: viene en el APK y no cambia durante una auditoría. Lo único que la distingue es su alcance: **general** (`inventario_esperado_id` null) o **de equipo** (con valor). Cómo se actualiza: «Carga del catálogo». |
-| `auditoria` | `estado` | `EN_CURSO` | Se están revisando puntos; `fin` y `ruta_pdf` son null. |
-| | | `CERRADA` | El inspector la terminó; se rellenan `fin` y `ruta_pdf` y ya no admite inspecciones nuevas. |
-| `inspeccion_punto` | `resultado` | `CONFORME` | La inspección no tiene hallazgos. |
+| `auditoria` | `estado` | `EN_CURSO` | Se están revisando puntos; `fecha_fin` es null. |
+| | | `CERRADA` | El inspector la terminó; se rellena `fecha_fin` y ya no admite inspecciones nuevas. |
+| `inspeccion_punto` | `resultado_derivado` | `CONFORME` | La inspección no tiene hallazgos. |
 | | | `PARCIAL` | Todos sus hallazgos son de tipo `INCOMPLETO`: falta parte del inventario y nada más falla. |
 | | | `NO_CONFORME` | Tiene al menos un hallazgo de tipo `AUSENCIA` o `CONDICION`. |
 
-`resultado` nunca se escribe a mano: se recalcula junto con los hallazgos tras cada captura (paso 4 de «Conciliación»).
-
-## Carga del catálogo
-
-`zona`, `punto_control`, `inventario_esperado` y `foto_referencia` se cargan desde `assets/seed/catalogo.json`, que lleva un campo `version` (entero).
-
-- Al abrir la app se compara `version` con la última cargada (guardada en `SharedPreferences`). Si es mayor, se vuelve a cargar el catálogo en una transacción y se guarda la nueva versión. Hay que subir `version` cada vez que se edita el JSON.
-- La recarga **actualiza por clave natural** y no borra: `zona` por `nombre`, `punto_control` por `codigo_qr` e `inventario_esperado` por `(punto, categoria)`. Así conservan su `id` y las auditorías anteriores siguen apuntando a ellos.
-- `foto_referencia` no la referencia ninguna otra tabla, así que se borra y se vuelve a insertar completa.
-- Quitar un punto o una categoría del JSON no los borra de la base, porque tienen historial. Si hace falta eliminarlos durante el desarrollo, se desinstala la app.
+`resultado` nunca se escribe a mano: sale de los hallazgos (`Conciliacion.resultado`).
 
 ## Clases de detección (`ClaseDeteccion`) vs. categorías (`Categoria`)
 
@@ -197,6 +189,8 @@ enum class ClaseDeteccion(val categoria: Categoria?, val esObstaculo: Boolean = 
 }
 
 enum class EstadoAuditoria { EN_CURSO, CERRADA }
+
+enum class MetodoAcceso { QR, CODIGO }
 
 enum class ResultadoInspeccion { CONFORME, PARCIAL, NO_CONFORME }
 

@@ -35,7 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.seguver.datos.Auditoria
-import com.example.seguver.datos.InspeccionPunto
+import com.example.seguver.datos.InspeccionResumen
 import com.example.seguver.datos.ResultadoInspeccion
 import com.example.seguver.ui.BarraSuperior
 import com.example.seguver.ui.Colores
@@ -77,7 +77,7 @@ fun AuditoriaPantalla(
         ) {
             item { Contadores(actual) }
             item { Seccion("Puntos revisados", Modifier.padding(top = 8.dp)) }
-            items(actual.puntos.sortedByDescending { it.hora }, key = { it.punto.codigo }) { TarjetaPunto(it) }
+            items(actual.puntos.sortedByDescending { it.hora }, key = { it.codigo }) { TarjetaPunto(it) }
             item {
                 val texto = when {
                     actual.cerrada -> "Auditoría cerrada: ya no se pueden agregar puntos."
@@ -117,16 +117,15 @@ private fun Contadores(auditoria: Auditoria) {
 }
 
 @Composable
-private fun TarjetaPunto(inspeccion: InspeccionPunto) {
-    val resultado = inspeccion.conciliacion.resultado
+private fun TarjetaPunto(inspeccion: InspeccionResumen) {
+    val resultado = inspeccion.resultado
     val c = resultado.colores()
-    val hallazgos = inspeccion.conciliacion.hallazgos
-    val detalle = if (hallazgos.isEmpty()) "Sin hallazgos" else hallazgos.joinToString(", ") { it.regla.name }
+    val detalle = if (inspeccion.reglas.isEmpty()) "Sin hallazgos" else inspeccion.reglas.joinToString(", ") { it.name }
     Tarjeta(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Box(Modifier.size(12.dp).background(c.fuerte, CircleShape))
             Column(Modifier.weight(1f)) {
-                Text("${inspeccion.punto.codigo} · ${inspeccion.punto.nombre}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("${inspeccion.codigo} · ${inspeccion.nombre}", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text("$detalle · ${hora(inspeccion.hora)}", fontSize = 13.sp, color = Colores.TextoSecundario)
             }
             Text(resultado.texto(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = c.texto)

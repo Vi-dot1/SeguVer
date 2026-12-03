@@ -5,7 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.example.seguver.datos.ClaseDeteccion
-import com.example.seguver.ui.prueba.evaluar
+import com.example.seguver.ui.camara.evaluar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
