@@ -39,6 +39,7 @@ import com.example.seguver.ui.Colores
 import com.example.seguver.ui.Etiqueta
 import com.example.seguver.ui.camara.CapaDetecciones
 import com.example.seguver.ui.camara.ConPermisoCamara
+import com.example.seguver.ui.camara.EnCamaraAhora
 import com.example.seguver.ui.camara.VistaCamara
 import com.example.seguver.ui.colores
 import com.example.seguver.ui.nombre
@@ -131,6 +132,9 @@ private fun PanelResultado(estado: EstadoInspeccion, onCapturar: () -> Unit, onT
             for (equipo in estado.punto.equipos) Text("Se espera: ${equipo.texto()}", fontSize = 14.sp)
         }
         for (fila in estado.filas) FilaEsperado(fila)
+        estado.cuadro?.let {
+            EnCamaraAhora(it.elementos, Colores.Texto, Modifier.fillMaxWidth().background(Colores.Fondo, RoundedCornerShape(10.dp)).padding(10.dp))
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
             Button(
                 onClick = onCapturar,

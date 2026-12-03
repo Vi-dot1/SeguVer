@@ -18,6 +18,9 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -38,6 +41,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -45,6 +49,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.seguver.procesamiento.ElementoEvaluado
+import com.example.seguver.procesamiento.Umbrales
+import com.example.seguver.ui.nombre
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -159,6 +165,44 @@ fun CapaDetecciones(
     }
 }
 
+/**
+ * Lo mismo que dicen las etiquetas de los recuadros, pero en una lista legible debajo de la cámara:
+ * un renglón por equipo, con cada medida al lado del umbral contra el que se comparó.
+ */
+@Composable
+fun EnCamaraAhora(elementos: List<ElementoEvaluado>, colorTexto: Color, modifier: Modifier = Modifier) {
+    val equipos = elementos.filter { it.deteccion.clase.categoria != null }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("En cámara ahora", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colorTexto.copy(alpha = 0.7f))
+        if (equipos.isEmpty()) Text("Ningún equipo a la vista", fontSize = 13.sp, color = colorTexto)
+        for (e in equipos) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Canvas(Modifier.size(10.dp)) { drawCircle(colorDe(e)) }
+                Text(detalleDe(e), fontSize = 13.sp, color = colorTexto)
+            }
+        }
+    }
+}
+
+/** Ejemplo: "Luz de emergencia 81 % · Libre · Piloto ENCENDIDO (0.006 ≥ 0.001)". */
+private fun detalleDe(e: ElementoEvaluado): String {
+    val categoria = checkNotNull(e.deteccion.clase.categoria)
+    val partes = mutableListOf("${categoria.nombre()} ${(e.deteccion.confianza * 100).toInt()} %")
+    val vis = e.visibilidad?.let { " (vis ${dos(it)}, mín ${dos(Umbrales.VISIBILIDAD_MIN)})" } ?: ""
+    partes += (if (e.obstruido) "OBSTRUIDO" else "Libre") + vis
+    if (e.fraccionPiloto != null) partes += "Piloto ${textoPiloto(e)}"
+    e.senalizado?.let { partes += if (it) "Con señal" else "SIN SEÑAL" }
+    return partes.joinToString(" · ")
+}
+
+// Tres decimales: el piloto encendido mide ~0.006 y con dos decimales no se distinguía del apagado (0.00).
+private fun textoPiloto(e: ElementoEvaluado): String {
+    val fraccion = e.fraccionPiloto ?: return ""
+    val encendido = e.pilotoEncendido == true
+    val signo = if (encendido) "≥" else "<"
+    return "${if (encendido) "ENCENDIDO" else "APAGADO"} (${tres(fraccion)} $signo ${tres(Umbrales.PILOTO_FRACCION_MIN)})"
+}
+
 /** Rojo: algún incumplimiento. Verde: equipo que pasa. Amarillo: se muestra pero no se evalúa (obstáculos, letreros). */
 private fun colorDe(e: ElementoEvaluado): Color = when {
     e.obstruido || e.pilotoEncendido == false || e.senalizado == false -> Color(0xFFFF5252)
@@ -166,14 +210,16 @@ private fun colorDe(e: ElementoEvaluado): Color = when {
     else -> Color(0xFFFFD740)
 }
 
-/** Ejemplos: "EXTINTOR 0.92 · vis 0.88 · LIBRE · con señal", "LUZ_EMERGENCIA 0.81 · LIBRE · piloto 0.07 ENCENDIDO". */
+/** Ejemplos: "EXTINTOR 0.92 · vis 0.88 · LIBRE · con señal", "LUZ_EMERGENCIA 0.81 · LIBRE · piloto ENCENDIDO (0.006 ≥ 0.001)". */
 private fun etiquetaDe(e: ElementoEvaluado): String {
     val partes = mutableListOf("${e.deteccion.clase.name} ${dos(e.deteccion.confianza.toDouble())}")
     e.visibilidad?.let { partes += "vis ${dos(it)}" }
     if (e.deteccion.clase.categoria != null) partes += if (e.obstruido) "OBSTRUIDO" else "LIBRE"
-    e.fraccionPiloto?.let { partes += "piloto ${dos(it)} ${if (e.pilotoEncendido == true) "ENCENDIDO" else "APAGADO"}" }
+    if (e.fraccionPiloto != null) partes += "piloto ${textoPiloto(e)}"
     e.senalizado?.let { partes += if (it) "con señal" else "SIN SEÑAL" }
     return partes.joinToString(" · ")
 }
 
 private fun dos(valor: Double) = String.format(Locale.US, "%.2f", valor)
+
+private fun tres(valor: Double) = String.format(Locale.US, "%.3f", valor)

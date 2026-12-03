@@ -27,6 +27,7 @@ import com.example.seguver.conciliacion.ResultadoConciliacion
 import com.example.seguver.datos.ResultadoInspeccion
 import com.example.seguver.ui.camara.CapaDetecciones
 import com.example.seguver.ui.camara.ConPermisoCamara
+import com.example.seguver.ui.camara.EnCamaraAhora
 import com.example.seguver.ui.camara.VistaCamara
 
 /**
@@ -72,7 +73,10 @@ private fun PanelEstado(estado: EstadoPrueba, onCongelar: () -> Unit, modifier: 
         else -> "${estado.resultado.cuadro.elementos.size} detecciones · ${estado.resultado.cuadro.msInferencia} ms por foto"
     }
     Column(modifier.fillMaxWidth().background(Color(0xCC000000)).padding(12.dp)) {
-        estado.resultado?.let { ConciliacionPrueba(it.conciliacion) }
+        estado.resultado?.let {
+            EnCamaraAhora(it.cuadro.elementos, Color.White, Modifier.padding(bottom = 8.dp))
+            ConciliacionPrueba(it.conciliacion)
+        }
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
