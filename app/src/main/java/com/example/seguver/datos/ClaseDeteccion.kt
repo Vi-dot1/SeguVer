@@ -1,7 +1,5 @@
 package com.example.seguver.datos
 
-import org.json.JSONObject
-
 /**
  * Clases del modelo assets/modelo/FireDetectorV4.onnx, en el orden de su data.yaml (Roboflow las ordena
  * alfabéticamente por su nombre en el dataset, entre paréntesis).
