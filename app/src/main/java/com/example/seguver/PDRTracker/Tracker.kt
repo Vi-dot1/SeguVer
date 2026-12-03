@@ -6,7 +6,6 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -187,9 +186,9 @@ class Tracker(
 
     private fun onStepDetected() {
         val azimuth = smoothedAzimuth
-        val StepLength = calculateStepLength()
-        xPos += StepLength * sin(azimuth)
-        yPos += StepLength * cos(azimuth)
+        val stepLength = calculateStepLength()
+        xPos += stepLength * sin(azimuth)
+        yPos += stepLength * cos(azimuth)
         emitState()
     }
 
