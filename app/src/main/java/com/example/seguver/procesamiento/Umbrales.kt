@@ -45,6 +45,7 @@ object Umbrales {
     val PILOTO_HSV_MIN = doubleArrayOf(40.0, 80.0, 150.0)
     val PILOTO_HSV_MAX = doubleArrayOf(85.0, 255.0, 255.0)
 
-    // Fracción de la zona con color de piloto para considerarlo encendido. Provisional: sin medir
-    const val PILOTO_FRACCION_MIN = 0.05
+    // Fracción del recuadro de la luz con color de piloto para considerarlo encendido. El LED es un punto: encendido
+    // da ~0.006 (foto del 03-12, a varias distancias) y las 119 luces apagadas del dataset dan 0.0 (matriz de umbrales).
+    const val PILOTO_FRACCION_MIN = 0.001
 }

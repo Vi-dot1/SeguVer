@@ -72,6 +72,15 @@ class DeteccionTest {
         assertEquals(true, puerta.senalizado)
     }
 
+    // Foto real del campus (03-12) con el piloto "NORMAL" encendido, reducida al 35 % sobre el color de la pared:
+    // de cerca V4 no reconoce la luz (entrenó con luces lejanas). El centro del LED sale blanco; lo verde es el halo.
+    @Test
+    fun luzConPilotoVerdeQuedaEncendida() {
+        val foto = foto("luz_piloto_encendido.jpg")
+        val luz = evaluar(foto, detector.detectar(foto)).first { it.deteccion.clase == ClaseDeteccion.LUZ_EMERGENCIA }
+        assertEquals(true, luz.pilotoEncendido)
+    }
+
     @Test
     fun sinEquiposNoDetectaNada() {
         assumeTrue(existe(contextoTest, "sin_equipos.jpg"))

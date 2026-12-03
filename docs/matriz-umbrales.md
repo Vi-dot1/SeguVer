@@ -47,12 +47,12 @@ En OpenCV, H va de 0 a 179 y S, V de 0 a 255.
 
 | Constante | Valor | Justificación | Capturas de prueba |
 |---|---|---|---|
-| `PILOTO_HSV_MIN` / `PILOTO_HSV_MAX` | (40, 80, 150) – (85, 255, 255) | **Provisional**, rango de un piloto verde. Ajustar con fotos del piloto encendido y apagado. | — |
-| `PILOTO_FRACCION_MIN` | 0.05 | **Provisional**. Elegir entre la `fraccionEnRango` del grupo apagado y la del encendido (10–20 fotos de cada uno). | — |
+| `PILOTO_HSV_MIN` / `PILOTO_HSV_MAX` | (40, 80, 150) – (85, 255, 255) | Rango de un piloto verde. En la foto real el centro del LED sale casi blanco (S ≈ 7) y queda afuera; lo que cae en el rango es el halo verde. El botón verde oscuro "PRUEBA" (V ≈ 81) queda afuera por `V ≥ 150`. Falta probar un piloto rojo o ámbar (luz cargando). | `luz_piloto_encendido.jpg` (03-12) |
+| `PILOTO_FRACCION_MIN` | 0.001 | El piloto es un punto: es la fracción del recuadro, no del panel. Encendido: 0.0064 / 0.0064 / 0.0061 dentro del recuadro del modelo con la luz al 50 / 35 / 25 % de la foto (la fracción no cambia con la distancia porque el halo y el recuadro se achican juntos). Apagado: 0.0 en las 119 luces del dataset v4. 0.001 queda 6 veces por debajo del encendido. Antes era 0.05 y ninguna luz encendida podía pasarlo (ver bitácora, caso 1). | `luz_piloto_encendido.jpg` (03-12); dataset v4, clase Emergency Lights |
 
 Una luz cuyo recuadro no tiene al menos `PILOTO_FRACCION_MIN` de píxeles en el rango del piloto queda **apagada**
-(`LuzPiloto.estaEncendida`). Es la opción por defecto a propósito: en el dataset no hay fotos de un piloto encendido,
-así que "no se ve el piloto" se trata como incumplimiento (`LUZ_PILOTO_APAGADO`) y no como conforme.
+(`LuzPiloto.estaEncendida`). Es la opción por defecto a propósito: "no se ve el piloto" se trata como incumplimiento
+(`LUZ_PILOTO_APAGADO`) y no como conforme. Hay una sola foto de un piloto encendido: el umbral se revisa cuando haya más.
 
 ## Gabinete BIE vacío (propuesto, todavía no está en `Umbrales.kt`)
 
