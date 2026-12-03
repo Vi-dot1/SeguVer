@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** enCurso: la auditoría abierta, si hay. Solo se trabaja una a la vez. cerradas: la más reciente primero. */
 data class EstadoInicio(val enCurso: Auditoria? = null, val cerradas: List<Auditoria> = emptyList())
@@ -24,7 +26,7 @@ class InicioViewModel(private val repositorio: AuditoriaRepositorio) : ViewModel
         .map { lista ->
             EstadoInicio(
                 enCurso = lista.find { !it.cerrada },
-                cerradas = lista.filter { it.cerrada }.sortedByDescending { it.inicio },
+                cerradas = lista.filter { it.cerrada },
             )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), EstadoInicio())
@@ -35,10 +37,15 @@ class InicioViewModel(private val repositorio: AuditoriaRepositorio) : ViewModel
      */
     fun abrirOCrear(onListo: (Long) -> Unit) {
         viewModelScope.launch {
-            val enCurso = repositorio.auditorias.first().find { !it.cerrada }
-            onListo(enCurso?.id ?: repositorio.nueva())
+            // El candado hace que un doble toque espere al primero: el segundo ya encuentra la auditoría creada.
+            val id = candado.withLock {
+                repositorio.auditorias.first().find { !it.cerrada }?.id ?: repositorio.nueva()
+            }
+            onListo(id)
         }
     }
+
+    private val candado = Mutex()
 
     companion object {
         val Factory = viewModelFactory {

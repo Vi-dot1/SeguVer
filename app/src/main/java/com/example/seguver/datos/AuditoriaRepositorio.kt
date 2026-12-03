@@ -114,10 +114,10 @@ class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File
                     inspeccionId = inspeccionId,
                     inventarioId = checkNotNull(inventarioPorCategoria[categoriaDeEquipo[h.equipoId]]).id,
                     regla = h.regla,
-                    capturaEvidenciaId = h.capturaId?.let { idCaptura[it] },
+                    capturaEvidenciaId = h.capturaId?.let { checkNotNull(idCaptura[it]) },
                 )
             })
-            viejas
+            viejas - capturas.map { it.ruta }.toSet()
         }
         withContext(Dispatchers.IO) { fotosViejas.forEach { File(filesDir, it).delete() } }
     }

@@ -95,6 +95,17 @@ class AuditoriaRepositorioTest {
     }
 
     @Test
+    fun guardarDosVecesLasMismasFotosNoLasBorra() = runBlocking {
+        // Un doble toque en «Guardar punto»: la segunda vez las fotos de la primera son "viejas" y a la vez las nuevas.
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val foto = java.io.File(context.cacheDir, "capturas/prueba-1.jpg").apply { parentFile?.mkdirs(); writeText("jpg") }
+        val id = repo.nueva()
+        guardar(id, captura(1, extintor(senalizado = true)))
+        guardar(id, captura(1, extintor(senalizado = true)))
+        assertTrue(foto.exists())
+    }
+
+    @Test
     fun cerrarMarcaLaAuditoria() = runBlocking {
         val id = repo.nueva()
         repo.cerrar(id)

@@ -48,8 +48,11 @@ data class EstadoInspeccion(
     val filas: List<FilaEquipo> = emptyList(),
     val viendoResultado: Boolean = false,
     val miniaturas: Map<Long, Bitmap> = emptyMap(),
+    val guardando: Boolean = false,
     val guardado: Boolean = false,
     val error: String? = null,
+    // Aparte de `error`: el análisis de cada cuadro limpia `error`, y este mensaje tiene que quedar a la vista.
+    val errorGuardado: String? = null,
 )
 
 class InspeccionViewModel(
@@ -143,13 +146,16 @@ class InspeccionViewModel(
     fun guardar() {
         val estado = _estado.value
         val conciliacion = estado.conciliacion ?: return
+        // Un segundo toque guardaría las mismas fotos como "viejas" y el repositorio las borraría del disco.
+        if (estado.guardando || estado.guardado) return
+        _estado.update { it.copy(guardando = true, errorGuardado = null) }
         viewModelScope.launch {
             try {
                 // CODIGO: mientras no esté la lectura del QR, el punto se elige de la lista.
                 repositorio.guardarPunto(auditoriaId, punto, MetodoAcceso.CODIGO, inicio, estado.capturas, conciliacion)
-                _estado.update { it.copy(guardado = true) }
+                _estado.update { it.copy(guardando = false, guardado = true) }
             } catch (e: Exception) {
-                _estado.update { it.copy(error = "No se pudo guardar el punto: ${e.message}") }
+                _estado.update { it.copy(guardando = false, errorGuardado = "No se pudo guardar el punto: ${e.message}") }
             }
         }
     }

@@ -11,7 +11,12 @@ data class PuntoControl(
     val nombre: String,
     val equipos: List<EquipoEsperado>,
     val ubicacion: String = "Campus",
-)
+) {
+    init {
+        // La base guarda un renglón por punto y categoría; dos renglones de EXTINTOR se escriben como uno con cantidad 2.
+        require(equipos.map { it.categoria }.toSet().size == equipos.size) { "El punto $codigo repite una categoría" }
+    }
+}
 
 /**
  * Puntos de ejemplo mientras no esté la lectura del QR (`leerPunto`). Cuando esté, la pantalla de escanear

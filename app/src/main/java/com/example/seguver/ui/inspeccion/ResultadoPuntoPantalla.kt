@@ -54,7 +54,7 @@ fun ResultadoPuntoPantalla(estado: EstadoInspeccion, onTomarOtra: () -> Unit, on
         topBar = {
             BarraSuperior("${estado.punto.codigo} · ${estado.punto.nombre}", "${estado.capturas.size} fotos", onTomarOtra)
         },
-        bottomBar = { Botones(onTomarOtra, onGuardar) },
+        bottomBar = { Botones(onTomarOtra, onGuardar, estado.guardando, estado.errorGuardado) },
         containerColor = Colores.Fondo,
     ) { padding ->
         LazyColumn(
@@ -125,16 +125,18 @@ private fun Miniatura(captura: CapturaGuardada, bitmap: Bitmap?) {
 }
 
 @Composable
-private fun Botones(onTomarOtra: () -> Unit, onGuardar: () -> Unit) {
-    Row(
-        Modifier.background(Color.White).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        OutlinedButton(onClick = onTomarOtra, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("Tomar otra foto", fontSize = 15.sp, color = Colores.Texto)
+private fun Botones(onTomarOtra: () -> Unit, onGuardar: () -> Unit, guardando: Boolean, error: String?) {
+    Column(Modifier.background(Color.White).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 14.dp)) {
+        if (error != null) {
+            Text(error, fontSize = 13.sp, color = Color(0xFF9B1C12), modifier = Modifier.padding(bottom = 10.dp))
         }
-        Button(onClick = onGuardar, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
-            Text("Guardar punto", fontSize = 15.sp)
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(onClick = onTomarOtra, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
+                Text("Tomar otra foto", fontSize = 15.sp, color = Colores.Texto)
+            }
+            Button(onClick = onGuardar, enabled = !guardando, modifier = Modifier.weight(1f).heightIn(min = 52.dp), shape = RoundedCornerShape(14.dp)) {
+                Text(if (guardando) "Guardando…" else "Guardar punto", fontSize = 15.sp)
+            }
         }
     }
 }

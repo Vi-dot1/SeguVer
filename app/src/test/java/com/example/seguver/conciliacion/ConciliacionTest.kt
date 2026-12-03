@@ -130,4 +130,25 @@ class ConciliacionTest {
         assertEquals(2, Conciliacion.detectados(fotos, Categoria.EXTINTOR))
         assertEquals(0, Conciliacion.detectados(fotos, Categoria.ALARMA))
     }
+
+    @Test
+    fun incompletoConUnaCondicionEsNoConforme() {
+        // PARCIAL es solo cuando lo único que falla es la cantidad.
+        val r = Conciliacion.conciliar(
+            listOf(extintores(2)),
+            listOf(captura(10, elemento(ClaseDeteccion.EXTINTOR, obstruido = true))),
+        )
+        assertEquals(listOf(ReglaHallazgo.EXTINTOR_INCOMPLETO, ReglaHallazgo.EXTINTOR_OBSTRUIDO), reglas(r))
+        assertEquals(ResultadoInspeccion.NO_CONFORME, r.resultado)
+    }
+
+    @Test
+    fun senalSinEvaluarNoEsHallazgo() {
+        // senalizado = null: la validación no aplicó (no se pudo medir); solo `false` es incumplimiento.
+        val r = Conciliacion.conciliar(
+            listOf(extintores(1, requiereSenalizacion = true)),
+            listOf(captura(10, elemento(ClaseDeteccion.EXTINTOR, senalizado = null))),
+        )
+        assertTrue(r.hallazgos.isEmpty())
+    }
 }
