@@ -13,6 +13,7 @@ import androidx.camera.core.Preview
 import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
@@ -84,9 +85,14 @@ fun ConPermisoCamara(contenido: @Composable () -> Unit) {
     }
 }
 
-/** Vista previa de CameraX y análisis de cada cuadro en un hilo propio. */
+/**
+ * Vista previa de CameraX y análisis de cada cuadro en un hilo propio.
+ * analisisGrande: pide cuadros de 1280×960 en vez de los 640×480 que CameraX da por defecto. Lo usa el escáner:
+ * nuestros QR llevan ~200 caracteres (módulos chicos) y a 640×480 solo se leían ocupando más del 60 % del ancho.
+ * La inspección no lo necesita: el modelo achica todo a 512 y un cuadro más grande solo agregaría lag.
+ */
 @Composable
-fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier) {
+fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier, analisisGrande: Boolean = false) {
     val context = LocalContext.current
     val dueno = LocalLifecycleOwner.current
     val hiloAnalisis = remember { Executors.newSingleThreadExecutor() }
@@ -114,8 +120,12 @@ fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier) {
                     .build()
                 val vistaPrevia = Preview.Builder().setResolutionSelector(formato).build()
                 vistaPrevia.setSurfaceProvider(vista.surfaceProvider)
+                val formatoAnalisis = if (!analisisGrande) formato else ResolutionSelector.Builder()
+                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
+                    .setResolutionStrategy(ResolutionStrategy(TAMANO_ANALISIS_QR, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .build()
                 val analisis = ImageAnalysis.Builder()
-                    .setResolutionSelector(formato)
+                    .setResolutionSelector(formatoAnalisis)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
@@ -229,3 +239,5 @@ private fun etiquetaDe(e: ElementoEvaluado): String {
 private fun dos(valor: Double) = String.format(Locale.US, "%.2f", valor)
 
 private fun tres(valor: Double) = String.format(Locale.US, "%.3f", valor)
+
+private val TAMANO_ANALISIS_QR = android.util.Size(1280, 960)
