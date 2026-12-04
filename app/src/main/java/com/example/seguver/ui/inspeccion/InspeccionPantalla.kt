@@ -29,6 +29,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +66,8 @@ fun InspeccionPantalla(
     val errorCarga by viewModel.errorCarga.collectAsStateWithLifecycle()
     val estado = cargado ?: return Cargando(errorCarga, onVolver)
     var confirmarSalida by remember { mutableStateOf(false) }
+    // Aquí y no dentro de Camara: Camara sale de la pantalla al ver el resultado, y al volver preguntaba otra vez.
+    var permisoPasosPedido by rememberSaveable { mutableStateOf(false) }
     val salir = { if (estado.capturas.isEmpty()) onVolver() else confirmarSalida = true }
 
     LaunchedEffect(estado.guardado) {
@@ -82,6 +85,8 @@ fun InspeccionPantalla(
             onCapturar = viewModel::capturar,
             onTerminar = viewModel::verResultado,
             onVolver = salir,
+            pedirPermisoPasos = !permisoPasosPedido,
+            onPermisoPasosPedido = { permisoPasosPedido = true },
             onPermisoPasos = viewModel::iniciarSeguimiento,
         )
     }
@@ -103,6 +108,8 @@ private fun Camara(
     onCapturar: () -> Unit,
     onTerminar: () -> Unit,
     onVolver: () -> Unit,
+    pedirPermisoPasos: Boolean,
+    onPermisoPasosPedido: () -> Unit,
     onPermisoPasos: () -> Unit,
 ) {
     val fotos = estado.capturas.size
@@ -116,7 +123,7 @@ private fun Camara(
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
                 ConPermisoCamara {
                     // Después del de cámara: dos pedidos de permiso a la vez hacen que Android muestre solo uno.
-                    PedirPermisoPasos(onPermisoPasos)
+                    PedirPermisoPasos(pedirPermisoPasos, onPermisoPasosPedido, onPermisoPasos)
                     VistaCamara(onImagen, Modifier.fillMaxSize())
                     estado.cuadro?.let { CapaDetecciones(it.foto.width, it.foto.height, it.elementos, Modifier.fillMaxSize()) }
                 }
@@ -210,16 +217,24 @@ private fun avisoAlejamiento(estado: EstadoInspeccion): String? {
     }
 }
 
-/** Pide el permiso de actividad física (sensor de pasos del PDR). Si se niega, la inspección sigue sin el aviso. */
+/**
+ * Pide el permiso de actividad física (sensor de pasos del PDR), solo si `pedir` (una vez por inspección).
+ * Si se niega, la inspección sigue sin el aviso.
+ */
 @Composable
-private fun PedirPermisoPasos(onConcedido: () -> Unit) {
+private fun PedirPermisoPasos(pedir: Boolean, onPedido: () -> Unit, onConcedido: () -> Unit) {
     val context = LocalContext.current
-    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) onConcedido() }
+    val lanzador = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) onConcedido() }
     LaunchedEffect(Unit) {
         // Antes de Android 10 el sensor de pasos no necesitaba permiso.
         val concedido = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
-        if (concedido) onConcedido() else pedir.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        if (concedido) {
+            onConcedido()
+        } else if (pedir) {
+            onPedido()
+            lanzador.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
     }
 }
 
