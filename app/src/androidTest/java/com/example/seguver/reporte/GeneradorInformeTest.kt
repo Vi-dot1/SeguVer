@@ -52,7 +52,7 @@ class GeneradorInformeTest {
     fun crear() {
         carpeta.deleteRecursively()
         bd = Room.inMemoryDatabaseBuilder(context, SeguVerBD::class.java).build()
-        repo = AuditoriaRepositorio(bd, carpeta, CatalogoRepositorio(bd, carpeta))
+        repo = AuditoriaRepositorio(bd, carpeta, CatalogoRepositorio(bd))
     }
 
     @After

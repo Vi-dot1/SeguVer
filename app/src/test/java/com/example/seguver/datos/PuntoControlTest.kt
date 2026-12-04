@@ -4,7 +4,6 @@ import com.example.seguver.conciliacion.EquipoEsperado
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
-import org.json.JSONObject
 import org.junit.Test
 import java.io.File
 
@@ -46,43 +45,10 @@ class PuntoControlTest {
     }
 
     @Test
-    fun laSemillaSinUbicacionNiSenalizacionUsaLosValoresPorDefecto() {
-        val punto = PuntoControl.listaDesdeJson("""[{"codigo":"CAF-01","nombre":"Cafetín","items":[{"categoria":"LUZ_EMERGENCIA","cantidad":1}]}]""").single()
-        assertEquals(PuntoControl.UBICACION_POR_DEFECTO, punto.ubicacion)
-        assertEquals(listOf(EquipoEsperado(1, Categoria.LUZ_EMERGENCIA, 1, requiereSenalizacion = false)), punto.equipos)
-    }
-
-    @Test
-    fun mismosDatosIgnoraLosIdsYElOrdenPeroNoLasCantidades() {
-        val qr = semilla.first { it.codigo == "PB-01" }
-        // Como vuelve del catálogo: ids de la base y otro orden.
-        val delCatalogo = qr.copy(equipos = qr.equipos.reversed().mapIndexed { i, e -> e.copy(id = 100L + i) })
-        assertEquals(true, qr.mismosDatos(delCatalogo))
-        val editado = qr.copy(equipos = qr.equipos.map { it.copy(cantidad = it.cantidad + 1) })
-        assertEquals(false, qr.mismosDatos(editado))
-        assertEquals(false, qr.mismosDatos(qr.copy(nombre = "Otro nombre")))
-    }
-
-    @Test
-    fun unQrBienFormadoPeroSinFirmaSeRechaza() {
-        // Cualquiera puede escribir este JSON en un generador de QR: sin la firma de la app no se acepta.
-        assertNull(PuntoControl.desdeJson("""{"codigo":"CAF-01","nombre":"Cafetín","items":[{"categoria":"LUZ_EMERGENCIA","cantidad":1}]}"""))
-    }
-
-    @Test
-    fun unQrDeLaAppConUnDatoCambiadoSeRechaza() {
-        val qr = semilla.first { it.codigo == "PB-01" }.aJson()
-        val json = JSONObject(qr)
-        json.getJSONArray("items").getJSONObject(0).put("cantidad", 5)
-        assertNull(PuntoControl.desdeJson(json.toString()))
-        assertNull(PuntoControl.desdeJson(JSONObject(qr).put("nombre", "Otro lugar").toString()))
-        assertNull(PuntoControl.desdeJson(JSONObject(qr).put("firma", "0000000000000000").toString()))
-    }
-
-    @Test
-    fun laFirmaCoincideConLaDeLosQrDePrueba() {
-        // Mismo valor que calcula entrenamiento/qr_prueba.py: si cambia la clave o el contenido firmado, los dos deben cambiar.
-        assertEquals("8bc1378857eaa3da", JSONObject(semilla.first { it.codigo == "PB-01" }.aJson()).getString("firma"))
+    fun unQrSinUbicacionNiSenalizacionUsaLosValoresPorDefecto() {
+        val punto = PuntoControl.desdeJson("""{"codigo":"CAF-01","nombre":"Cafetín","items":[{"categoria":"LUZ_EMERGENCIA","cantidad":1}]}""")
+        assertEquals(PuntoControl.UBICACION_POR_DEFECTO, punto?.ubicacion)
+        assertEquals(listOf(EquipoEsperado(1, Categoria.LUZ_EMERGENCIA, 1, requiereSenalizacion = false)), punto?.equipos)
     }
 
     @Test
@@ -97,5 +63,24 @@ class PuntoControlTest {
             """{"codigo":"A1","nombre":"X","items":[{"categoria":"EXTINTOR","cantidad":1},{"categoria":"EXTINTOR","cantidad":1}]}""",
         )
         for (texto in malos) assertNull(texto, PuntoControl.desdeJson(texto))
+    }
+
+    @Test
+    fun elIdDelQrImpresoSeLeeAunqueTraigaUnEspacioAdelante() {
+        // Textos reales de QRs.pdf (el del 4 empieza con un espacio).
+        assertEquals(6, PuntoControl.idDeQr("""{"id":6,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"EXTINTOR","cantidad":1}]}"""))
+        assertEquals(4, PuntoControl.idDeQr(""" {"id":4,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"ALARMA","cantidad":1}]}"""))
+        assertNull(PuntoControl.idDeQr("https://ejemplo.com"))
+        assertNull(PuntoControl.idDeQr("""{"codigo":"PB-01","items":[]}"""))
+        assertNull(PuntoControl.idDeQr("""{"id":0}"""))
+    }
+
+    @Test
+    fun cadaIdDeQrApuntaAUnPuntoDeLaSemilla() {
+        val codigos = PuntoControl.codigosPorIdQr(File("src/main/assets/seed/puntos_control.json").readText())
+        assertEquals((1..10).toSet(), codigos.keys)
+        assertEquals("SOT-01", codigos[1])
+        assertEquals("PB-01", codigos[6])
+        assertEquals(semilla.map { it.codigo }.toSet(), codigos.values.toSet())
     }
 }

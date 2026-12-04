@@ -1,23 +1,19 @@
 package com.example.seguver.datos
 
-import android.graphics.Bitmap
 import androidx.room.withTransaction
 import com.example.seguver.conciliacion.EquipoEsperado
 import com.example.seguver.datos.bd.InventarioEsperadoEntidad
 import com.example.seguver.datos.bd.PuntoControlEntidad
 import com.example.seguver.datos.bd.SeguVerBD
 import com.example.seguver.datos.bd.UbicacionEntidad
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
- * El catálogo de puntos de control: se arma con los QR escaneados y con «Nueva zona».
+ * El catálogo de puntos de control: los 10 de la semilla más los que traigan los QR escaneados.
  * Cada punto se guarda o actualiza por su código, así conserva su id y las auditorías anteriores siguen apuntando a él.
  */
-class CatalogoRepositorio(private val bd: SeguVerBD, private val filesDir: File) {
+class CatalogoRepositorio(private val bd: SeguVerBD) {
 
     private val dao = bd.auditorias()
 
@@ -66,14 +62,6 @@ class CatalogoRepositorio(private val bd: SeguVerBD, private val filesDir: File)
         for (punto in puntos) {
             if (dao.punto(punto.codigo) == null) guardar(punto)
         }
-    }
-
-    /** Escribe la imagen del QR en filesDir/qr/ (la carpeta que comparte el FileProvider) para imprimirla o enviarla. */
-    suspend fun guardarQr(codigo: String, imagen: Bitmap): File = withContext(Dispatchers.IO) {
-        val archivo = File(filesDir, "qr/qr-$codigo.png")
-        archivo.parentFile?.mkdirs()
-        archivo.outputStream().use { imagen.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        archivo
     }
 
     /** Cantidad 0 = ya no se espera en el punto. Null si no queda ningún equipo (no se puede inspeccionar). */

@@ -1,5 +1,6 @@
 [
   {
+    "id": 1,
     "codigo": "SOT-01",
     "nombre": "Pasillo del sótano",
     "ubicacion": "Sótano",
@@ -22,6 +23,7 @@
     ]
   },
   {
+    "id": 2,
     "codigo": "ING-01",
     "nombre": "Pasillo izquierdo",
     "ubicacion": "Piso Ing",
@@ -44,6 +46,7 @@
     ]
   },
   {
+    "id": 3,
     "codigo": "ING-02",
     "nombre": "Pasillo derecho",
     "ubicacion": "Piso Ing",
@@ -66,6 +69,7 @@
     ]
   },
   {
+    "id": 4,
     "codigo": "ING-03",
     "nombre": "Entrecamino superior",
     "ubicacion": "Piso Ing",
@@ -83,6 +87,7 @@
     ]
   },
   {
+    "id": 5,
     "codigo": "BIB-01",
     "nombre": "Alrededores de la biblioteca",
     "ubicacion": "Biblioteca",
@@ -100,6 +105,7 @@
     ]
   },
   {
+    "id": 6,
     "codigo": "PB-01",
     "nombre": "Cerca de la entrada",
     "ubicacion": "Planta baja",
@@ -122,6 +128,7 @@
     ]
   },
   {
+    "id": 7,
     "codigo": "PB-02",
     "nombre": "Parte interna",
     "ubicacion": "Planta baja",
@@ -139,6 +146,7 @@
     ]
   },
   {
+    "id": 8,
     "codigo": "CAF-01",
     "nombre": "Cafetín",
     "ubicacion": "Cafetín",
@@ -151,6 +159,7 @@
     ]
   },
   {
+    "id": 9,
     "codigo": "BIB-02",
     "nombre": "Biblioteca",
     "ubicacion": "Biblioteca",
@@ -168,6 +177,7 @@
     ]
   },
   {
+    "id": 10,
     "codigo": "PAS-01",
     "nombre": "Pasantías",
     "ubicacion": "Pasantías",
