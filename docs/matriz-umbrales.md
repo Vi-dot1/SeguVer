@@ -67,12 +67,17 @@ Rojo en HSV de OpenCV: H 0–10 o 170–179, S ≥ 120, V ≥ 70. La regla serí
 Límite: los 4 vacíos son **el mismo gabinete**, sin vidrio. Un BIE vacío con el vidrio cerrado y mucho reflejo podría
 dar menos rojo; probar con el teléfono antes de confiar en el valor.
 
-## Detección de pasos (PDR)
+## Aviso de alejamiento del punto (PDR)
 
-Valores del documento del proyecto; se mueven a `Umbrales.kt` cuando se implemente el PDR.
+El PDR de Victor (`PDRTracker/Tracker.kt`) toma como origen el lugar donde empieza la inspección. Cuenta los pasos con
+el sensor de pasos de Android (`TYPE_STEP_DETECTOR`), estima el largo de cada uno con el modelo de Weinberg
+(`0.5 × (aMax − aMin)^¼`, acotado entre 0.6 y 1.2 m; constantes en el propio `Tracker`), los suma en la dirección de la
+brújula (`TYPE_ROTATION_VECTOR`) y mide el cambio de altura con el barómetro. `procesamiento/Alejamiento.kt` decide con
+estos dos umbrales. Es solo un aviso en pantalla: no bloquea la captura ni cambia el resultado. Los valores del documento
+del proyecto (paso fijo de 0.72 m, banda 9.5–11 del acelerómetro, 750 ms por paso) ya no se usan: el sensor de pasos de
+Android los reemplaza.
 
-| Parámetro | Valor | Justificación |
-|---|---|---|
-| Distancia de paso | 0.72 m | Generalización del paso de una persona (normalmente entre 0.62 y 0.82 m). |
-| Rango de sensibilidad | 9.5 – 11 | Lo bastante alto para detectar movimiento y lo bastante bajo para no captar movimientos bruscos de la mano. |
-| Tiempo por paso | 750 ms | El promedio es 0.6 s, pero en pruebas resultó más fiable 0.75 s. |
+| Constante | Valor | Justificación | Capturas de prueba |
+|---|---|---|---|
+| `PDR_DISTANCIA_MAX` | 8 m | Para encuadrar los equipos de un punto se camina 2–3 m; 8 m deja margen para el error acumulado del PDR (estimación, no medida). Hay que comprobarlo en el campus caminando de un punto al vecino. **Provisional: sin medir.** | — |
+| `PDR_ALTURA_MAX` | 2 m | Un piso del campus mide ~3 m; el barómetro oscila ~0.5 m con el teléfono quieto. **Provisional: sin medir.** | — |

@@ -4,6 +4,8 @@
 
     <uses-feature android:name="android.hardware.camera.any" />
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Sensor de pasos del PDR (aviso de alejamiento del punto). Desde Android 10 es un permiso que se pide en uso. -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
 
     <application
         android:name=".SeguVerApp"

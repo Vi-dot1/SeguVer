@@ -48,4 +48,12 @@ object Umbrales {
     // Fracción del recuadro de la luz con color de piloto para considerarlo encendido. El LED es un punto: encendido
     // da ~0.006 (foto del 03-12, a varias distancias) y las 119 luces apagadas del dataset dan 0.0 (matriz de umbrales).
     const val PILOTO_FRACCION_MIN = 0.001
+
+    // PDR: metros desde donde empezó la inspección a partir de los cuales se avisa que se salió del punto. Para encuadrar
+    // un equipo se camina 2–3 m; 8 m deja margen al error acumulado del PDR. Provisional: sin medir
+    const val PDR_DISTANCIA_MAX = 8f
+
+    // PDR: cambio de altura del barómetro que se toma como otro piso. Un piso del campus mide ~3 m y el barómetro
+    // oscila ~0.5 m con el teléfono quieto. Provisional: sin medir
+    const val PDR_ALTURA_MAX = 2f
 }

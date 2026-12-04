@@ -1,6 +1,11 @@
 package com.example.seguver.ui.inspeccion
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.ImageProxy
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +34,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.example.seguver.procesamiento.Alejamiento
 import com.example.seguver.ui.BarraSuperior
 import com.example.seguver.ui.Colores
 import com.example.seguver.ui.Etiqueta
@@ -44,6 +52,7 @@ import com.example.seguver.ui.camara.VistaCamara
 import com.example.seguver.ui.colores
 import com.example.seguver.ui.nombre
 import com.example.seguver.ui.texto
+import kotlin.math.roundToInt
 
 /** La inspección de un punto: la cámara con los recuadros en vivo y, al terminar, el resultado del punto. */
 @Composable
@@ -67,7 +76,14 @@ fun InspeccionPantalla(
     if (estado.viendoResultado) {
         ResultadoPuntoPantalla(estado, onTomarOtra = viewModel::volverACamara, onGuardar = viewModel::guardar)
     } else {
-        Camara(estado, onImagen = viewModel::analizar, onCapturar = viewModel::capturar, onTerminar = viewModel::verResultado, onVolver = salir)
+        Camara(
+            estado,
+            onImagen = viewModel::analizar,
+            onCapturar = viewModel::capturar,
+            onTerminar = viewModel::verResultado,
+            onVolver = salir,
+            onPermisoPasos = viewModel::iniciarSeguimiento,
+        )
     }
     if (confirmarSalida) {
         AlertDialog(
@@ -87,6 +103,7 @@ private fun Camara(
     onCapturar: () -> Unit,
     onTerminar: () -> Unit,
     onVolver: () -> Unit,
+    onPermisoPasos: () -> Unit,
 ) {
     val fotos = estado.capturas.size
     Scaffold(
@@ -98,12 +115,24 @@ private fun Camara(
         Column(Modifier.fillMaxSize().padding(padding)) {
             Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(16.dp)).background(Color.Black)) {
                 ConPermisoCamara {
+                    // Después del de cámara: dos pedidos de permiso a la vez hacen que Android muestre solo uno.
+                    PedirPermisoPasos(onPermisoPasos)
                     VistaCamara(onImagen, Modifier.fillMaxSize())
                     estado.cuadro?.let { CapaDetecciones(it.foto.width, it.foto.height, it.elementos, Modifier.fillMaxSize()) }
                 }
                 val aviso = estado.error ?: if (!estado.modeloListo) "Cargando modelo…" else null
                 if (aviso != null) {
                     Text(aviso, color = Color.White, modifier = Modifier.align(Alignment.TopCenter).background(Color(0xAA000000)).padding(8.dp))
+                }
+                avisoAlejamiento(estado)?.let {
+                    Text(
+                        it,
+                        color = Color.Black,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.align(Alignment.BottomCenter).padding(8.dp)
+                            .background(Color(0xFFFFC53D), RoundedCornerShape(8.dp)).padding(10.dp),
+                    )
                 }
             }
             PanelResultado(estado, onCapturar, onTerminar)
@@ -167,6 +196,30 @@ fun FilaEsperado(fila: FilaEquipo) {
             fontWeight = if (ok) FontWeight.Normal else FontWeight.SemiBold,
             color = if (ok) Colores.TextoSecundario else Color(0xFF9B1C12),
         )
+    }
+}
+
+/** El texto del aviso del PDR, o null si sigue en el punto. No impide capturar: el PDR puede equivocarse por unos metros. */
+private fun avisoAlejamiento(estado: EstadoInspeccion): String? {
+    val codigo = estado.punto.codigo
+    return when (estado.alejamiento) {
+        Alejamiento.EN_EL_PUNTO -> null
+        Alejamiento.LEJOS ->
+            "Te alejaste unos ${estado.distanciaM.roundToInt()} m de $codigo. Si estás en otro punto, termina este y escanea el QR del nuevo."
+        Alejamiento.OTRO_PISO -> "Cambiaste de piso: ya no estás en $codigo. Termina este punto y escanea el QR del que tienes enfrente."
+    }
+}
+
+/** Pide el permiso de actividad física (sensor de pasos del PDR). Si se niega, la inspección sigue sin el aviso. */
+@Composable
+private fun PedirPermisoPasos(onConcedido: () -> Unit) {
+    val context = LocalContext.current
+    val pedir = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { if (it) onConcedido() }
+    LaunchedEffect(Unit) {
+        // Antes de Android 10 el sensor de pasos no necesitaba permiso.
+        val concedido = Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ACTIVITY_RECOGNITION) == PackageManager.PERMISSION_GRANTED
+        if (concedido) onConcedido() else pedir.launch(Manifest.permission.ACTIVITY_RECOGNITION)
     }
 }
 

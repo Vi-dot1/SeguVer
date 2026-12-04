@@ -9,6 +9,7 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.seguver.PDRTracker.Tracker
 import com.example.seguver.SeguVerApp
 import com.example.seguver.conciliacion.CapturaEvaluada
 import com.example.seguver.conciliacion.Conciliacion
@@ -21,6 +22,8 @@ import com.example.seguver.datos.PuntoControl
 import com.example.seguver.datos.CatalogoRepositorio
 import com.example.seguver.datos.bd.MetodoAcceso
 import com.example.seguver.deteccion.DetectorYolo
+import com.example.seguver.procesamiento.Alejamiento
+import com.example.seguver.procesamiento.alejamiento
 import com.example.seguver.ui.camara.CuadroAnalizado
 import com.example.seguver.ui.camara.analizarCuadro
 import kotlinx.coroutines.Dispatchers
@@ -53,6 +56,9 @@ data class EstadoInspeccion(
     val error: String? = null,
     // Aparte de `error`: el análisis de cada cuadro limpia `error`, y este mensaje tiene que quedar a la vista.
     val errorGuardado: String? = null,
+    // PDR: si el auditor se fue del lugar donde empezó la inspección. Solo es un aviso; no cambia el resultado.
+    val alejamiento: Alejamiento = Alejamiento.EN_EL_PUNTO,
+    val distanciaM: Float = 0f,
 )
 
 class InspeccionViewModel(
@@ -60,6 +66,7 @@ class InspeccionViewModel(
     private val app: SeguVerApp,
     private val repositorio: AuditoriaRepositorio,
     private val catalogo: CatalogoRepositorio,
+    private val pdr: Tracker,
 ) : ViewModel() {
 
     private val auditoriaId: Long = checkNotNull(guardado["auditoriaId"])
@@ -86,6 +93,11 @@ class InspeccionViewModel(
     private var detector: DetectorYolo? = null
 
     init {
+        viewModelScope.launch {
+            pdr.status.collect { s ->
+                cambiar { it.copy(alejamiento = alejamiento(s.distanceFromCenterMeters, s.altitudeChangeMeters), distanciaM = s.distanceFromCenterMeters) }
+            }
+        }
         viewModelScope.launch {
             // Primero el punto: sin él no hay estado donde marcar que el modelo está listo.
             val leido = catalogo.punto(codigo)
@@ -181,11 +193,24 @@ class InspeccionViewModel(
         }
     }
 
+    /**
+     * Empieza a medir cuánto se aleja el auditor, tomando como origen donde está ahora (frente al punto).
+     * La pantalla la llama cuando hay permiso de actividad física; sin él no hay pasos y el aviso no aparece.
+     */
+    fun iniciarSeguimiento() {
+        if (!pdr.isTracking()) pdr.startTracking()
+    }
+
+    override fun onCleared() {
+        pdr.stopTracking()
+    }
+
     companion object {
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as SeguVerApp
-                InspeccionViewModel(createSavedStateHandle(), app, app.auditorias, app.catalogo)
+                // El Tracker recibe el contexto de la Application (no el de la Activity), que vive más que el ViewModel.
+                InspeccionViewModel(createSavedStateHandle(), app, app.auditorias, app.catalogo, Tracker(app))
             }
         }
     }
