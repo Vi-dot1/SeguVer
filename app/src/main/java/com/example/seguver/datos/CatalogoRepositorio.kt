@@ -61,6 +61,13 @@ class CatalogoRepositorio(private val bd: SeguVerBD, private val filesDir: File)
         puntoId
     }
 
+    /** Agrega los puntos de la semilla que todavía no están; uno con el mismo código (escaneado o editado) no se toca. */
+    suspend fun sembrar(puntos: List<PuntoControl>) = bd.withTransaction {
+        for (punto in puntos) {
+            if (dao.punto(punto.codigo) == null) guardar(punto)
+        }
+    }
+
     /** Escribe la imagen del QR en filesDir/qr/ (la carpeta que comparte el FileProvider) para imprimirla o enviarla. */
     suspend fun guardarQr(codigo: String, imagen: Bitmap): File = withContext(Dispatchers.IO) {
         val archivo = File(filesDir, "qr/qr-$codigo.png")

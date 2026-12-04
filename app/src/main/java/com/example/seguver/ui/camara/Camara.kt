@@ -10,6 +10,7 @@ import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCase
 import androidx.camera.core.resolutionselector.AspectRatioStrategy
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.lifecycle.ProcessCameraProvider
@@ -89,11 +90,14 @@ fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val dueno = LocalLifecycleOwner.current
     val hiloAnalisis = remember { Executors.newSingleThreadExecutor() }
+    // Los casos de uso de ESTA vista. Al salir se desconectan solo estos: con unbindAll(), al pasar de «Escanear»
+    // a la inspección la pantalla vieja se cerraba después de que la nueva conectara su cámara y la apagaba.
+    val casos = remember { mutableListOf<UseCase>() }
     DisposableEffect(Unit) {
         onDispose {
             val futuro = ProcessCameraProvider.getInstance(context)
             futuro.addListener({
-                futuro.get().unbindAll()
+                futuro.get().unbind(*casos.toTypedArray())
                 hiloAnalisis.shutdown()
             }, ContextCompat.getMainExecutor(context))
         }
@@ -117,8 +121,10 @@ fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier) {
                     .build()
                 analisis.setAnalyzer(hiloAnalisis, onImagen)
                 val proveedor = futuro.get()
+                // La pantalla que se abre se queda con la cámara aunque la anterior todavía no se haya cerrado.
                 proveedor.unbindAll()
                 proveedor.bindToLifecycle(dueno, CameraSelector.DEFAULT_BACK_CAMERA, vistaPrevia, analisis)
+                casos += listOf(vistaPrevia, analisis)
             }, ContextCompat.getMainExecutor(ctx))
             vista
         },

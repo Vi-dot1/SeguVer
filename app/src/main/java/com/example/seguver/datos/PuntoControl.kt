@@ -81,5 +81,16 @@ data class PuntoControl(
             val ubicacion = json.optString("ubicacion").trim().ifEmpty { UBICACION_POR_DEFECTO }
             return PuntoControl(codigo, nombre, equipos, ubicacion)
         }
+
+        /**
+         * La semilla del catálogo (assets/seed/puntos_control.json): una lista con el mismo formato que el QR.
+         * A diferencia del QR, un punto mal escrito es un error nuestro: falla con el número del punto en vez de saltarlo.
+         */
+        fun listaDesdeJson(texto: String): List<PuntoControl> {
+            val lista = JSONArray(texto)
+            return (0 until lista.length()).map { i ->
+                requireNotNull(desdeJson(lista.getJSONObject(i).toString())) { "El punto ${i + 1} de la semilla no es válido" }
+            }
+        }
     }
 }
