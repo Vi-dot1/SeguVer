@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Solo los informes y los QR se pueden compartir; las fotos y la base quedan privadas. -->
+<paths>
+    <files-path name="informes" path="informes/" />
+    <files-path name="qr" path="qr/" />
+</paths>

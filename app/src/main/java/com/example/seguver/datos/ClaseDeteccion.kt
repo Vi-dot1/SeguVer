@@ -7,14 +7,13 @@ package com.example.seguver.datos
  * categoria = null: no es inventario del enunciado, pero lo usan las reglas (señalización, obstrucción).
  */
 enum class ClaseDeteccion(val categoria: Categoria?, val esObstaculo: Boolean = false) {
-    BIE(Categoria.BIE), // (Manguera de Incendio) el gabinete con la manguera
-    LUZ_EMERGENCIA(Categoria.LUZ_EMERGENCIA), // (Emergency Lights)
-    PULSADOR(Categoria.ALARMA), // (Pulsador De Emerencia)
-    EXTINTOR(Categoria.EXTINTOR), // (Extintor) el gabinete con el extintor adentro
-    PUERTA_SALIDA(Categoria.SALIDA), // (Puerta Salida)
     DETECTOR_HUMO(null), // (Detector de humo) el enunciado no lo pide como inventario
+    LUZ_EMERGENCIA(Categoria.LUZ_EMERGENCIA), // (Emergency Lights)
+    EXTINTOR(Categoria.EXTINTOR), // (Extintor) el gabinete con el extintor adentro
     LETRERO_SALIDA(null), // (Letrero Salida) letrero verde de evacuación
     SENAL_EQUIPO(null), // (Letrero de equipamiento) letrero rojo sobre un equipo: «EXTINTOR», «ALARMA»…
+    BIE(Categoria.BIE), // (Manguera de Incendio) el gabinete con la manguera
     OBSTACULO(null, esObstaculo = true), // (Obstaculo) cualquier cosa que tape un equipo o una salida
+    PUERTA_SALIDA(Categoria.SALIDA), // (Puerta Salida)
+    PULSADOR(Categoria.ALARMA), // (Pulsador De Emerencia)
 }
-

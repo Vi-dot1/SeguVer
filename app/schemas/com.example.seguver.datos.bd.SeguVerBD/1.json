@@ -1,0 +1,647 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 1,
+    "identityHash": "43cc7ac1cb815924ccc47dae3d19b0eb",
+    "entities": [
+      {
+        "tableName": "ubicacion",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `nombre` TEXT NOT NULL, `fecha_creacion` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nombre",
+            "columnName": "nombre",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaCreacion",
+            "columnName": "fecha_creacion",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_ubicacion_nombre",
+            "unique": true,
+            "columnNames": [
+              "nombre"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_ubicacion_nombre` ON `${TABLE_NAME}` (`nombre`)"
+          }
+        ]
+      },
+      {
+        "tableName": "punto_control",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ubicacion_id` INTEGER NOT NULL, `codigo` TEXT NOT NULL, `zona_especifica` TEXT NOT NULL, FOREIGN KEY(`ubicacion_id`) REFERENCES `ubicacion`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ubicacionId",
+            "columnName": "ubicacion_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "codigo",
+            "columnName": "codigo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "nombre",
+            "columnName": "zona_especifica",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_punto_control_codigo",
+            "unique": true,
+            "columnNames": [
+              "codigo"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_punto_control_codigo` ON `${TABLE_NAME}` (`codigo`)"
+          },
+          {
+            "name": "index_punto_control_ubicacion_id",
+            "unique": false,
+            "columnNames": [
+              "ubicacion_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_punto_control_ubicacion_id` ON `${TABLE_NAME}` (`ubicacion_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ubicacion",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "ubicacion_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "inventario_esperado",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `punto_control_id` INTEGER NOT NULL, `categoria` TEXT NOT NULL, `cantidad_esperada` INTEGER NOT NULL, `requiere_senalizacion` INTEGER NOT NULL, FOREIGN KEY(`punto_control_id`) REFERENCES `punto_control`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "puntoControlId",
+            "columnName": "punto_control_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "categoria",
+            "columnName": "categoria",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cantidadEsperada",
+            "columnName": "cantidad_esperada",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "requiereSenalizacion",
+            "columnName": "requiere_senalizacion",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_inventario_esperado_punto_control_id_categoria",
+            "unique": true,
+            "columnNames": [
+              "punto_control_id",
+              "categoria"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inventario_esperado_punto_control_id_categoria` ON `${TABLE_NAME}` (`punto_control_id`, `categoria`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "punto_control",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "punto_control_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "auditoria",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `ubicacion_id` INTEGER, `auditor_nombre` TEXT, `fecha_inicio` INTEGER NOT NULL, `fecha_fin` INTEGER, `estado` TEXT NOT NULL, FOREIGN KEY(`ubicacion_id`) REFERENCES `ubicacion`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ubicacionId",
+            "columnName": "ubicacion_id",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "auditorNombre",
+            "columnName": "auditor_nombre",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "fechaInicio",
+            "columnName": "fecha_inicio",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaFin",
+            "columnName": "fecha_fin",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "estado",
+            "columnName": "estado",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_auditoria_ubicacion_id",
+            "unique": false,
+            "columnNames": [
+              "ubicacion_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_auditoria_ubicacion_id` ON `${TABLE_NAME}` (`ubicacion_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "ubicacion",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "ubicacion_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "inspeccion_punto",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `auditoria_id` INTEGER NOT NULL, `punto_control_id` INTEGER NOT NULL, `inicio_inspeccion` INTEGER NOT NULL, `cierre_inspeccion` INTEGER NOT NULL, `metodo_acceso` TEXT NOT NULL, `resultado_derivado` TEXT NOT NULL, FOREIGN KEY(`auditoria_id`) REFERENCES `auditoria`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`punto_control_id`) REFERENCES `punto_control`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "auditoriaId",
+            "columnName": "auditoria_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "puntoControlId",
+            "columnName": "punto_control_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inicio",
+            "columnName": "inicio_inspeccion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "cierre",
+            "columnName": "cierre_inspeccion",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "metodoAcceso",
+            "columnName": "metodo_acceso",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resultado",
+            "columnName": "resultado_derivado",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_inspeccion_punto_auditoria_id_punto_control_id",
+            "unique": true,
+            "columnNames": [
+              "auditoria_id",
+              "punto_control_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_inspeccion_punto_auditoria_id_punto_control_id` ON `${TABLE_NAME}` (`auditoria_id`, `punto_control_id`)"
+          },
+          {
+            "name": "index_inspeccion_punto_punto_control_id",
+            "unique": false,
+            "columnNames": [
+              "punto_control_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_inspeccion_punto_punto_control_id` ON `${TABLE_NAME}` (`punto_control_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "auditoria",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "auditoria_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "punto_control",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "punto_control_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "captura_evidencia",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `inspeccion_id` INTEGER NOT NULL, `ruta_archivo_local` TEXT NOT NULL, `ancho` INTEGER NOT NULL, `alto` INTEGER NOT NULL, `timestamp_captura` INTEGER NOT NULL, FOREIGN KEY(`inspeccion_id`) REFERENCES `inspeccion_punto`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inspeccionId",
+            "columnName": "inspeccion_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ruta",
+            "columnName": "ruta_archivo_local",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "ancho",
+            "columnName": "ancho",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alto",
+            "columnName": "alto",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaHora",
+            "columnName": "timestamp_captura",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_captura_evidencia_inspeccion_id",
+            "unique": false,
+            "columnNames": [
+              "inspeccion_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_captura_evidencia_inspeccion_id` ON `${TABLE_NAME}` (`inspeccion_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "inspeccion_punto",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "inspeccion_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "deteccion_modelo",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `captura_id` INTEGER NOT NULL, `clase_deteccion` TEXT NOT NULL, `confianza_score` REAL NOT NULL, `bbox_x_min` REAL NOT NULL, `bbox_y_min` REAL NOT NULL, `bbox_x_max` REAL NOT NULL, `bbox_y_max` REAL NOT NULL, `desviacion_tl` REAL, `obstruido` INTEGER NOT NULL, `fraccion_piloto` REAL, `piloto_encendido` INTEGER, `senalizado` INTEGER, FOREIGN KEY(`captura_id`) REFERENCES `captura_evidencia`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturaId",
+            "columnName": "captura_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clase",
+            "columnName": "clase_deteccion",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "confianza",
+            "columnName": "confianza_score",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "x1",
+            "columnName": "bbox_x_min",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "y1",
+            "columnName": "bbox_y_min",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "x2",
+            "columnName": "bbox_x_max",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "y2",
+            "columnName": "bbox_y_max",
+            "affinity": "REAL",
+            "notNull": true
+          },
+          {
+            "fieldPath": "visibilidad",
+            "columnName": "desviacion_tl",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "obstruido",
+            "columnName": "obstruido",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fraccionPiloto",
+            "columnName": "fraccion_piloto",
+            "affinity": "REAL"
+          },
+          {
+            "fieldPath": "pilotoEncendido",
+            "columnName": "piloto_encendido",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "senalizado",
+            "columnName": "senalizado",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_deteccion_modelo_captura_id",
+            "unique": false,
+            "columnNames": [
+              "captura_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_deteccion_modelo_captura_id` ON `${TABLE_NAME}` (`captura_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "captura_evidencia",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "captura_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "hallazgo",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `inspeccion_id` INTEGER NOT NULL, `inventario_id` INTEGER NOT NULL, `regla` TEXT NOT NULL, `captura_evidencia_id` INTEGER, FOREIGN KEY(`inspeccion_id`) REFERENCES `inspeccion_punto`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`inventario_id`) REFERENCES `inventario_esperado`(`id`) ON UPDATE NO ACTION ON DELETE NO ACTION , FOREIGN KEY(`captura_evidencia_id`) REFERENCES `captura_evidencia`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inspeccionId",
+            "columnName": "inspeccion_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "inventarioId",
+            "columnName": "inventario_id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "regla",
+            "columnName": "regla",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "capturaEvidenciaId",
+            "columnName": "captura_evidencia_id",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_hallazgo_inspeccion_id_inventario_id_regla",
+            "unique": true,
+            "columnNames": [
+              "inspeccion_id",
+              "inventario_id",
+              "regla"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_hallazgo_inspeccion_id_inventario_id_regla` ON `${TABLE_NAME}` (`inspeccion_id`, `inventario_id`, `regla`)"
+          },
+          {
+            "name": "index_hallazgo_inventario_id",
+            "unique": false,
+            "columnNames": [
+              "inventario_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hallazgo_inventario_id` ON `${TABLE_NAME}` (`inventario_id`)"
+          },
+          {
+            "name": "index_hallazgo_captura_evidencia_id",
+            "unique": false,
+            "columnNames": [
+              "captura_evidencia_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_hallazgo_captura_evidencia_id` ON `${TABLE_NAME}` (`captura_evidencia_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "inspeccion_punto",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "inspeccion_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "inventario_esperado",
+            "onDelete": "NO ACTION",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "inventario_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "captura_evidencia",
+            "onDelete": "SET NULL",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "captura_evidencia_id"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '43cc7ac1cb815924ccc47dae3d19b0eb')"
+    ]
+  }
+}

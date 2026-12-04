@@ -15,6 +15,7 @@ object Obstruccion {
     fun propsEsperadas(clase: ClaseDeteccion): List<Double> = when (clase) {
         ClaseDeteccion.BIE -> listOf(Umbrales.PROP_ESPERADA_BIE_VERTICAL, Umbrales.PROP_ESPERADA_BIE_HORIZONTAL)
         ClaseDeteccion.EXTINTOR -> listOf(Umbrales.PROP_ESPERADA_EXTINTOR)
+        ClaseDeteccion.PULSADOR -> listOf(Umbrales.PROP_ESPERADA_PULSADOR)
         else -> emptyList()
     }
     fun proporcion(r: Recuadro): Double = r.ancho / r.alto

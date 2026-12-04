@@ -7,9 +7,10 @@ import org.junit.Test
 
 class LuzPilotoTest {
 
+    // 0.0064 es lo que mide la foto real del 03-12 con el piloto encendido.
     @Test
-    fun encendidaSiSuperaLaFraccion() {
-        assertTrue(LuzPiloto.estaEncendida(MedidaColor(fraccionEnRango = 0.10, brilloMedio = 200.0)))
+    fun pilotoRealEncendidoQuedaEncendido() {
+        assertTrue(LuzPiloto.estaEncendida(MedidaColor(fraccionEnRango = 0.0064, brilloMedio = 200.0)))
     }
 
     @Test
@@ -18,7 +19,7 @@ class LuzPilotoTest {
     }
 
     @Test
-    fun apagadaSiNoLlega() {
-        assertFalse(LuzPiloto.estaEncendida(MedidaColor(fraccionEnRango = 0.01, brilloMedio = 200.0)))
+    fun apagadaSinVerde() {
+        assertFalse(LuzPiloto.estaEncendida(MedidaColor(fraccionEnRango = 0.0, brilloMedio = 200.0)))
     }
 }

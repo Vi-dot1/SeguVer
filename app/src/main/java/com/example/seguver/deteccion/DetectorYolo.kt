@@ -214,20 +214,32 @@ class DetectorYolo(context: Context) {
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
 
         //
-        // FireDetectorV4 (como V2 y V3) se entrenó con las fotos sin deformar y relleno con barras (ver docs/modelo.md).
+        // FireDetectorV5 (como V2, V3 y V4) se entrenó con Ultralytics, que rellena con barras sin deformar la foto (ver docs/modelo.md).
         // FireDetectorV1 se había entrenado estirado (Roboflow "Stretch") y usaba false.
         const val ENTRADA_CON_BARRAS = true
 
         // Gris de las barras de relleno: el mismo que usa Ultralytics al entrenar.
         const val GRIS_RELLENO = 114.0
 
+        /**
+         * Copia el asset a filesDir una sola vez (OpenCV lee el modelo desde una ruta de archivo, no desde assets).
+         * Se escribe en un .tmp y se renombra al final: si Android mata la app a mitad de copiar los 100 MB, queda
+         * el .tmp (que la próxima vez se pisa) y nunca un modelo cortado con el nombre bueno, que no cargaría jamás.
+         */
         fun copiarAsset(context: Context, ruta: String): File {
             val destino = File(context.filesDir, ruta)
-            if (!destino.exists()) {
-                destino.parentFile?.mkdirs()
-                context.assets.open(ruta).use { entrada -> destino.outputStream().use { entrada.copyTo(it) } }
-            }
+            if (destino.exists()) return destino
+            destino.parentFile?.mkdirs()
+            val temporal = File(destino.path + ".tmp")
+            context.assets.open(ruta).use { entrada -> temporal.outputStream().use { entrada.copyTo(it) } }
+            check(temporal.renameTo(destino)) { "No se pudo dejar listo $ruta" }
+            borrarModelosViejos(destino)
             return destino
+        }
+
+        /** Las copias de modelos anteriores (FireDetectorV4.onnx…) quedaban para siempre al actualizar la app. */
+        private fun borrarModelosViejos(actual: File) {
+            actual.parentFile?.listFiles { f -> f.name.endsWith(".onnx") && f.name != actual.name }?.forEach { it.delete() }
         }
     }
 }

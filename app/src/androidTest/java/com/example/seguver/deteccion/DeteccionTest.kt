@@ -4,10 +4,13 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import com.example.seguver.conciliacion.EquipoEsperado
+import com.example.seguver.datos.Categoria
 import com.example.seguver.datos.ClaseDeteccion
-import com.example.seguver.ui.prueba.evaluar
+import com.example.seguver.datos.PuntoControl
+import com.example.seguver.ui.camara.evaluar
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.BeforeClass
@@ -45,9 +48,30 @@ class DeteccionTest {
     private val detector by lazy { DetectorYolo(contextoApp) }
 
     @Test
-    fun leeElQr() {
-        assumeTrue(existe(contextoTest, "qr_prueba.png"))
-        assertNotNull(LectorQr().leer(foto("qr_prueba.png")))
+    fun elQrGeneradoSeLeeYDevuelveElMismoPunto() {
+        val puntos = listOf(
+            // Con tildes: el JSON viaja en UTF-8 dentro del QR.
+            PuntoControl("CAF-01", "Cafetín", listOf(EquipoEsperado(1, Categoria.LUZ_EMERGENCIA, 2, requiereSenalizacion = false)), "Sótano"),
+            // El lector clásico de OpenCV no lee este QR: lo resuelve el de ArUco (ver LectorQr).
+            PuntoControl(
+                "PB-02", "Parte interna",
+                listOf(
+                    EquipoEsperado(1, Categoria.ALARMA, 1, requiereSenalizacion = false),
+                    EquipoEsperado(2, Categoria.LUZ_EMERGENCIA, 2, requiereSenalizacion = false),
+                ),
+                "Planta baja",
+            ),
+        )
+        val lector = LectorQr()
+        for (punto in puntos) {
+            val texto = lector.leer(generarQr(punto.aJson()))
+            assertEquals(punto, texto?.let { PuntoControl.desdeJson(it) })
+        }
+    }
+
+    @Test
+    fun sinQrDevuelveNull() {
+        assertNull(LectorQr().leer(foto("manguera_frontal.png")))
     }
 
     @Test
@@ -70,6 +94,15 @@ class DeteccionTest {
         val foto = foto("puerta_con_letrero.jpg")
         val puerta = evaluar(foto, detector.detectar(foto)).first { it.deteccion.clase == ClaseDeteccion.PUERTA_SALIDA }
         assertEquals(true, puerta.senalizado)
+    }
+
+    // Foto real del campus (03-12) con el piloto "NORMAL" encendido, reducida al 35 % sobre el color de la pared:
+    // de cerca V4 no reconoce la luz (entrenó con luces lejanas). El centro del LED sale blanco; lo verde es el halo.
+    @Test
+    fun luzConPilotoVerdeQuedaEncendida() {
+        val foto = foto("luz_piloto_encendido.jpg")
+        val luz = evaluar(foto, detector.detectar(foto)).first { it.deteccion.clase == ClaseDeteccion.LUZ_EMERGENCIA }
+        assertEquals(true, luz.pilotoEncendido)
     }
 
     @Test

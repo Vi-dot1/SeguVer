@@ -1,0 +1,182 @@
+[
+  {
+    "codigo": "SOT-01",
+    "nombre": "Pasillo del sótano",
+    "ubicacion": "Sótano",
+    "items": [
+      {
+        "categoria": "EXTINTOR",
+        "cantidad": 1,
+        "senalizacion": true
+      },
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "LUZ_EMERGENCIA",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "ING-01",
+    "nombre": "Pasillo izquierdo",
+    "ubicacion": "Piso Ing",
+    "items": [
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "SALIDA",
+        "cantidad": 1,
+        "senalizacion": true
+      },
+      {
+        "categoria": "BIE",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "ING-02",
+    "nombre": "Pasillo derecho",
+    "ubicacion": "Piso Ing",
+    "items": [
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "LUZ_EMERGENCIA",
+        "cantidad": 2,
+        "senalizacion": false
+      },
+      {
+        "categoria": "SALIDA",
+        "cantidad": 1,
+        "senalizacion": true
+      }
+    ]
+  },
+  {
+    "codigo": "ING-03",
+    "nombre": "Entrecamino superior",
+    "ubicacion": "Piso Ing",
+    "items": [
+      {
+        "categoria": "BIE",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "BIB-01",
+    "nombre": "Alrededores de la biblioteca",
+    "ubicacion": "Biblioteca",
+    "items": [
+      {
+        "categoria": "LUZ_EMERGENCIA",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "PB-01",
+    "nombre": "Cerca de la entrada",
+    "ubicacion": "Planta baja",
+    "items": [
+      {
+        "categoria": "BIE",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "EXTINTOR",
+        "cantidad": 1,
+        "senalizacion": true
+      },
+      {
+        "categoria": "SALIDA",
+        "cantidad": 1,
+        "senalizacion": true
+      }
+    ]
+  },
+  {
+    "codigo": "PB-02",
+    "nombre": "Parte interna",
+    "ubicacion": "Planta baja",
+    "items": [
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      },
+      {
+        "categoria": "LUZ_EMERGENCIA",
+        "cantidad": 2,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "CAF-01",
+    "nombre": "Cafetín",
+    "ubicacion": "Cafetín",
+    "items": [
+      {
+        "categoria": "LUZ_EMERGENCIA",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "BIB-02",
+    "nombre": "Biblioteca",
+    "ubicacion": "Biblioteca",
+    "items": [
+      {
+        "categoria": "EXTINTOR",
+        "cantidad": 1,
+        "senalizacion": true
+      },
+      {
+        "categoria": "ALARMA",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  },
+  {
+    "codigo": "PAS-01",
+    "nombre": "Pasantías",
+    "ubicacion": "Pasantías",
+    "items": [
+      {
+        "categoria": "LUZ_EMERGENCIA",
+        "cantidad": 1,
+        "senalizacion": false
+      }
+    ]
+  }
+]
