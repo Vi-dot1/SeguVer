@@ -210,7 +210,7 @@ class DetectorYolo(context: Context) {
      */
     private companion object {
         // Nombre con versión: copiarAsset no sobrescribe, así que un modelo nuevo debe llamarse distinto.
-        const val RUTA_MODELO = "modelo/FireDetectorV4.onnx"
+        const val RUTA_MODELO = "modelo/FireDetectorV5.onnx"
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
 
         //
