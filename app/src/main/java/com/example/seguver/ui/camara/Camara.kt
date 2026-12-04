@@ -53,6 +53,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.seguver.procesamiento.ElementoEvaluado
 import com.example.seguver.procesamiento.Umbrales
 import com.example.seguver.ui.nombre
+import com.google.common.util.concurrent.ListenableFuture
 import java.util.Locale
 import java.util.concurrent.Executors
 
@@ -87,18 +88,25 @@ fun ConPermisoCamara(contenido: @Composable () -> Unit) {
 
 /**
  * Vista previa de CameraX y análisis de cada cuadro en un hilo propio.
+ *
  * analisisGrande: pide cuadros de 1280×960 en vez de los 640×480 que CameraX da por defecto. Lo usa el escáner:
  * nuestros QR llevan ~200 caracteres (módulos chicos) y a 640×480 solo se leían ocupando más del 60 % del ancho.
+ *
  * La inspección no lo necesita: el modelo achica todo a 512 y un cuadro más grande solo agregaría lag.
  */
 @Composable
 fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier, analisisGrande: Boolean = false) {
+
     val context = LocalContext.current
-    val dueno = LocalLifecycleOwner.current
+    val owner = LocalLifecycleOwner.current
+
+    // Hilo para analisis de imagenes
     val hiloAnalisis = remember { Executors.newSingleThreadExecutor() }
+
     // Los casos de uso de ESTA vista. Al salir se desconectan solo estos: con unbindAll(), al pasar de «Escanear»
     // a la inspección la pantalla vieja se cerraba después de que la nueva conectara su cámara y la apagaba.
     val casos = remember { mutableListOf<UseCase>() }
+
     DisposableEffect(Unit) {
         onDispose {
             val futuro = ProcessCameraProvider.getInstance(context)
@@ -108,34 +116,65 @@ fun VistaCamara(onImagen: (ImageProxy) -> Unit, modifier: Modifier = Modifier, a
             }, ContextCompat.getMainExecutor(context))
         }
     }
+
+    // Un View, el cual se le asigna un feed de la camara
     AndroidView(
         factory = { ctx ->
-            // FIT_CENTER muestra el cuadro entero, igual que la foto congelada: así los recuadros calzan en ambos modos.
-            val vista = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
-            val futuro = ProcessCameraProvider.getInstance(ctx)
-            futuro.addListener({
-                // Mismo formato 4:3 en la vista previa y en el análisis, para que los recuadros coincidan.
+            // Nota: FIT_CENTER muestra el cuadro entero, igual que la foto congelada:
+            // así los recuadros calzan en ambos modos.
+            val vista: PreviewView = PreviewView(ctx).apply { scaleType = PreviewView.ScaleType.FIT_CENTER }
+
+            // Obtiene acceso a la camara,
+            // se devuelve como un futuro para evitar bloqueos
+            val futuro:ListenableFuture<ProcessCameraProvider> = ProcessCameraProvider.getInstance(ctx)
+            futuro.addListener( {
+
+                // Crea un ResolutionSelector, usado para establecer la resolucion de la camara
+                // Nota: se usa 4:3 en la vista previa y en el análisis, para que los recuadros coincidan.
                 val formato = ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
                     .build()
+
+                // Preview, donde mandaremos el feed de imagen de la camara
                 val vistaPrevia = Preview.Builder().setResolutionSelector(formato).build()
-                vistaPrevia.setSurfaceProvider(vista.surfaceProvider)
+                vistaPrevia.setSurfaceProvider(vista.surfaceProvider) //
+
+
+                // TODO: Revisar mejor Strategy Pattern
+                // Cambia el resolution selector del analisis si se analizan imagenes de mayor tamaño
                 val formatoAnalisis = if (!analisisGrande) formato else ResolutionSelector.Builder()
                     .setAspectRatioStrategy(AspectRatioStrategy.RATIO_4_3_FALLBACK_AUTO_STRATEGY)
-                    .setResolutionStrategy(ResolutionStrategy(TAMANO_ANALISIS_QR, ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER))
+                    .setResolutionStrategy(
+                        ResolutionStrategy(
+                            TAMANO_ANALISIS_QR,
+                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                        )
+                    )
                     .build()
+
+                // Analizador de imagen, crea un feed de imagenes para poder procesarlas
+                // en esto se usan todos los componentes definidos arriba como configuraciones
                 val analisis = ImageAnalysis.Builder()
                     .setResolutionSelector(formatoAnalisis)
                     .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
                     .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
                     .build()
+                // le pasamos el hilo de ejecucion y la funcion para analizar (onImage)
                 analisis.setAnalyzer(hiloAnalisis, onImagen)
+
+
+                // La pantalla que abre se queda con la cámara
+                // aunque la anterior todavía no se haya cerrado.
                 val proveedor = futuro.get()
-                // La pantalla que se abre se queda con la cámara aunque la anterior todavía no se haya cerrado.
                 proveedor.unbindAll()
-                proveedor.bindToLifecycle(dueno, CameraSelector.DEFAULT_BACK_CAMERA, vistaPrevia, analisis)
+                proveedor.bindToLifecycle(
+                    owner,
+                    CameraSelector.DEFAULT_BACK_CAMERA,
+                    vistaPrevia, analisis
+                )
                 casos += listOf(vistaPrevia, analisis)
-            }, ContextCompat.getMainExecutor(ctx))
+            },
+                ContextCompat.getMainExecutor(ctx))
             vista
         },
         modifier = modifier,

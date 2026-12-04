@@ -68,7 +68,12 @@ fun EscanearPantalla(
     ) { padding ->
         Column(Modifier.fillMaxSize().padding(top = padding.calculateTopPadding())) {
             Box(Modifier.fillMaxWidth().height(280.dp).background(Color.Black), contentAlignment = Alignment.Center) {
-                ConPermisoCamara { VistaCamara(onImagen = viewModel::analizar, modifier = Modifier.fillMaxSize(), analisisGrande = true) }
+                ConPermisoCamara {
+                    VistaCamara(
+                        onImagen = viewModel::analizar,
+                        modifier = Modifier.fillMaxSize(),
+                        analisisGrande = true
+                    ) }
             }
             aviso?.let {
                 Text(it, Modifier.padding(horizontal = 20.dp, vertical = 8.dp), fontSize = 14.sp, color = Color(0xFFB42318))

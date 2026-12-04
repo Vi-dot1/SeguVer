@@ -14,13 +14,17 @@ import com.example.seguver.ui.inspeccion.InspeccionPantalla
 import com.example.seguver.ui.prueba.PruebaPantalla
 
 /**
- * Recorrido: inicio → auditoria → escanear (QR o lista) → inspeccion → de vuelta a auditoria.
+ * Recorrido:
+ * inicio → auditoria → escanear (QR o lista) → inspeccion → de vuelta a auditoria.
  * «Escanear QR» del inicio apila auditoria y escanear de una vez: el recorrido sigue igual desde ahí.
+ *
  * Los ViewModels leen los argumentos de la ruta ({auditoriaId}, {codigo}, metodo) con SavedStateHandle.
  */
 @Composable
 fun Navegacion() {
+
     val nav = rememberNavController()
+
     val idAuditoria = navArgument("auditoriaId") { type = NavType.LongType }
     NavHost(nav, startDestination = "inicio") {
         composable("inicio") {
