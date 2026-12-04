@@ -4,6 +4,7 @@ import com.example.seguver.conciliacion.EquipoEsperado
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.json.JSONObject
 import org.junit.Test
 import java.io.File
 
@@ -45,10 +46,32 @@ class PuntoControlTest {
     }
 
     @Test
-    fun unQrSinUbicacionNiSenalizacionUsaLosValoresPorDefecto() {
-        val punto = PuntoControl.desdeJson("""{"codigo":"CAF-01","nombre":"Cafetín","items":[{"categoria":"LUZ_EMERGENCIA","cantidad":1}]}""")
-        assertEquals(PuntoControl.UBICACION_POR_DEFECTO, punto?.ubicacion)
-        assertEquals(listOf(EquipoEsperado(1, Categoria.LUZ_EMERGENCIA, 1, requiereSenalizacion = false)), punto?.equipos)
+    fun laSemillaSinUbicacionNiSenalizacionUsaLosValoresPorDefecto() {
+        val punto = PuntoControl.listaDesdeJson("""[{"codigo":"CAF-01","nombre":"Cafetín","items":[{"categoria":"LUZ_EMERGENCIA","cantidad":1}]}]""").single()
+        assertEquals(PuntoControl.UBICACION_POR_DEFECTO, punto.ubicacion)
+        assertEquals(listOf(EquipoEsperado(1, Categoria.LUZ_EMERGENCIA, 1, requiereSenalizacion = false)), punto.equipos)
+    }
+
+    @Test
+    fun unQrBienFormadoPeroSinFirmaSeRechaza() {
+        // Cualquiera puede escribir este JSON en un generador de QR: sin la firma de la app no se acepta.
+        assertNull(PuntoControl.desdeJson("""{"codigo":"CAF-01","nombre":"Cafetín","items":[{"categoria":"LUZ_EMERGENCIA","cantidad":1}]}"""))
+    }
+
+    @Test
+    fun unQrDeLaAppConUnDatoCambiadoSeRechaza() {
+        val qr = semilla.first { it.codigo == "PB-01" }.aJson()
+        val json = JSONObject(qr)
+        json.getJSONArray("items").getJSONObject(0).put("cantidad", 5)
+        assertNull(PuntoControl.desdeJson(json.toString()))
+        assertNull(PuntoControl.desdeJson(JSONObject(qr).put("nombre", "Otro lugar").toString()))
+        assertNull(PuntoControl.desdeJson(JSONObject(qr).put("firma", "0000000000000000").toString()))
+    }
+
+    @Test
+    fun laFirmaCoincideConLaDeLosQrDePrueba() {
+        // Mismo valor que calcula entrenamiento/qr_prueba.py: si cambia la clave o el contenido firmado, los dos deben cambiar.
+        assertEquals("8bc1378857eaa3da", JSONObject(semilla.first { it.codigo == "PB-01" }.aJson()).getString("firma"))
     }
 
     @Test

@@ -50,7 +50,7 @@ class EscanearViewModel(private val catalogo: CatalogoRepositorio) : ViewModel()
             } ?: return
             val punto = PuntoControl.desdeJson(texto)
             if (punto == null) {
-                _aviso.value = "Este QR no es de un punto de SeguVer, o le falta información."
+                _aviso.value = "Este QR no lo generó SeguVer, o fue modificado. Solo valen los QR de los puntos de la app."
                 return
             }
             ocupado = true
