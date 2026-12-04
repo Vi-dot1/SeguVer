@@ -16,6 +16,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -58,12 +60,17 @@ fun EscanearPantalla(
     val puntos by viewModel.puntos.collectAsStateWithLifecycle()
     val leido by viewModel.leido.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
+    val conflicto by viewModel.conflicto.collectAsStateWithLifecycle()
     val auditoriaId = auditoriaViewModel.auditoriaId
 
     LaunchedEffect(leido) {
         val codigo = leido ?: return@LaunchedEffect
         viewModel.navegado()
         onPuntoElegido(auditoriaId, codigo, MetodoAcceso.QR)
+    }
+
+    conflicto?.let {
+        AvisoQrDistinto(it, onUsarQr = viewModel::usarQr, onUsarGuardado = viewModel::usarGuardado, onCancelar = viewModel::cancelarConflicto)
     }
 
     Scaffold(
@@ -101,6 +108,32 @@ fun EscanearPantalla(
         }
     }
 }
+
+/**
+ * El QR escaneado no dice lo mismo que el punto guardado: puede ser un QR viejo que quedó pegado después de editar
+ * la zona, o uno nuevo que todavía no se cargó. Se muestran las dos versiones y el auditor decide cuál vale.
+ */
+@Composable
+private fun AvisoQrDistinto(conflicto: Conflicto, onUsarQr: () -> Unit, onUsarGuardado: () -> Unit, onCancelar: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("El QR de ${conflicto.qr.codigo} no coincide con lo guardado") },
+        text = {
+            Column {
+                Text("Este QR dice:", fontWeight = FontWeight.SemiBold)
+                Text(resumen(conflicto.qr), Modifier.padding(bottom = 8.dp))
+                Text("En la app está guardado:", fontWeight = FontWeight.SemiBold)
+                Text(resumen(conflicto.guardado), Modifier.padding(bottom = 8.dp))
+                Text("Si editaste la zona hace poco, este QR puede ser el viejo: usa lo guardado y reemplaza el QR impreso.")
+            }
+        },
+        confirmButton = { TextButton(onClick = onUsarGuardado) { Text("Usar lo guardado") } },
+        dismissButton = { TextButton(onClick = onUsarQr) { Text("Actualizar con el QR") } },
+    )
+}
+
+private fun resumen(punto: PuntoControl): String =
+    "${punto.nombre} · ${punto.ubicacion}\n" + punto.equipos.joinToString("\n") { "• ${it.texto()}" }
 
 /** anterior: el resultado si el punto ya se inspeccionó en esta auditoría. */
 @Composable

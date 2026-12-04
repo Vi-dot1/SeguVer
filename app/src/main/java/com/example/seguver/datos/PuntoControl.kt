@@ -50,6 +50,15 @@ data class PuntoControl(
     }
 
     /**
+     * Mismo nombre, ubicación e inventario, sin mirar el orden ni los ids de los equipos: los de un QR son 1, 2, 3…
+     * y los del catálogo son ids de la base, así que `==` diría que son distintos aunque digan lo mismo.
+     */
+    fun mismosDatos(otro: PuntoControl): Boolean =
+        codigo == otro.codigo && nombre == otro.nombre && ubicacion == otro.ubicacion && inventario() == otro.inventario()
+
+    private fun inventario() = equipos.map { Triple(it.categoria, it.cantidad, it.requiereSenalizacion) }.toSet()
+
+    /**
      * Los datos que cubre la firma, en un texto simple y siempre igual (el JSON podría escaparse distinto):
      * PB-01|Planta baja, entrada|Planta baja|EXTINTOR:1:true
      */
