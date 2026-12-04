@@ -1,8 +1,25 @@
 # Modelo de detección
 
-La app usa `app/src/main/assets/modelo/FireDetectorV4.onnx` con el módulo DNN de OpenCV (`deteccion/DetectorYolo.kt`). Las clases, en orden, están en `assets/modelo/etiquetas.txt` y en el enum `ClaseDeteccion`.
+La app usa `app/src/main/assets/modelo/FireDetectorV5.onnx` con el módulo DNN de OpenCV (`deteccion/DetectorYolo.kt`). Las clases, en orden, están en `assets/modelo/etiquetas.txt` y en el enum `ClaseDeteccion`.
 
-## FireDetectorV4 (actual)
+## FireDetectorV5 (actual)
+
+Lo entrenó Victor en Colab: YOLOv8m (104 MB, opset 18), 80 épocas, entrada 512, con la versión 5 de Roboflow (`setEmergencia-5`: las imágenes de V4 más las **6 fotos de la luz de emergencia rectangular del cafetín**, sin aumentos). Mismas 9 clases y en el mismo orden, así que `etiquetas.txt` y `ClaseDeteccion` no cambian. Se eligió sobre V4 porque detecta la luz rectangular del cafetín, que V4 no ve.
+
+Usa la partición aleatoria de Roboflow, no la de `preparar_v3.py` por lugares; por eso sus números no se comparan directo con los de V4:
+
+| Prueba | Imágenes / objetos | mAP50 | Precisión | Recall | Luz de emergencia (recall) |
+|---|---|---|---|---|---|
+| Test de Roboflow | 88 / 124 | 0,949 | 0,93 | 0,96 | 0,83 |
+| Lugares que no vio ningún modelo (de «Piso Ing» y «Planta baja») | 15 / 25 | 0,764 | 0,75 | 0,63 | 0,41 |
+| V4 en esas mismas 15 | 15 / 25 | 0,773 | 0,91 | 0,72 | 0,33 |
+
+- El 0,949 está inflado: 72 de las 88 imágenes del test de Roboflow son fotogramas de video con otro fotograma del mismo video a 3 cuadros o menos en el entrenamiento. La fila que mide lugares nuevos es la segunda.
+- En lugares nuevos queda parejo con V4: encuentra más luces y letreros de salida (0,62 contra 0,52), con menos precisión (más falsos positivos) y se le escapó el único pulsador. Con 25 objetos, las diferencias por clase son ruido.
+- **Luz rectangular del cafetín:** la detecta en las 6 fotos con confianza 0,91–0,94 (V4: ninguna). Cinco las vio al entrenar; la sexta estaba en validación, pero se tomó segundos después de las otras.
+- **Velocidad:** es 2,5 veces más lento que V4 (441 ms contra 177 ms por foto en una PC con 2 hilos de OpenCV). En el teléfono se nota en la cámara en vivo.
+
+## FireDetectorV4 (anterior)
 
 Igual que V3 (YOLOv8s, mismas 9 clases y orden, misma partición con `preparar_v3.py`, mismos parámetros), con la versión `v3.1-9clases-revisado` de Roboflow: las 796 imágenes de V3 más **22 fotos del 01-12** tomadas para los errores vistos al probar la app en el campus (extintores junto a puertas confundidos, letreros de salida no detectados, gabinetes BIE verticales, un pulsador tapado con la mano). Entrenamiento: se detuvo en la época 97 (39 minutos).
 

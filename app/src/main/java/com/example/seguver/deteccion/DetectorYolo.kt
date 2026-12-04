@@ -214,7 +214,7 @@ class DetectorYolo(context: Context) {
         const val RUTA_ETIQUETAS = "modelo/etiquetas.txt"
 
         //
-        // FireDetectorV4 (como V2 y V3) se entrenó con las fotos sin deformar y relleno con barras (ver docs/modelo.md).
+        // FireDetectorV5 (como V2, V3 y V4) se entrenó con Ultralytics, que rellena con barras sin deformar la foto (ver docs/modelo.md).
         // FireDetectorV1 se había entrenado estirado (Roboflow "Stretch") y usaba false.
         const val ENTRADA_CON_BARRAS = true
 
