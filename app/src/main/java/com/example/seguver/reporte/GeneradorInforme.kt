@@ -10,6 +10,7 @@ import com.example.seguver.datos.DatosInforme
 import com.example.seguver.datos.FotoInforme
 import com.example.seguver.datos.PuntoInforme
 import com.example.seguver.datos.ResultadoInspeccion
+import com.example.seguver.datos.requisito
 import com.example.seguver.procesamiento.ElementoEvaluado
 import com.example.seguver.ui.colores
 import com.example.seguver.ui.fecha
@@ -58,6 +59,8 @@ class GeneradorInforme(private val filesDir: File) {
         hoja.texto(conteo)
         hoja.espacio(10f)
 
+        resumenNormas(hoja, datos.puntos)
+
         hoja.texto("Por zona", Estilo.SUBTITULO)
         val columnas = floatArrayOf(0f, 60f, 220f, 300f, 345f, 440f)
         hoja.fila(columnas, listOf("Código", "Zona", "Ubicación", "Hora", "Resultado", "Hallazgos"), Estilo.NEGRITA)
@@ -73,6 +76,37 @@ class GeneradorInforme(private val filesDir: File) {
         }
         if (datos.puntos.isEmpty()) hoja.texto("Todavía no se inspeccionó ningún punto.", Estilo.SECUNDARIO)
     }
+
+    /** Qué normas se cumplieron y cuáles no, con lo que exige cada regla que falló y en qué puntos. */
+    private fun resumenNormas(hoja: Hoja, puntos: List<PuntoInforme>) {
+        val normas = cumplimientoPorNorma(puntos)
+        if (normas.isEmpty()) return
+        hoja.texto("Cumplimiento por norma", Estilo.SUBTITULO)
+        for (n in normas) {
+            val equipos = n.categorias.joinToString(", ") { it.nombre().lowercase() }
+            val estado = if (n.cumple) {
+                "CUMPLE en ${n.evaluadaEn.size} ${puntos(n.evaluadaEn.size)}"
+            } else {
+                "NO CUMPLE en ${n.puntosQueFallan} de ${n.evaluadaEn.size} ${puntos(n.evaluadaEn.size)}"
+            }
+            hoja.texto("${n.norma} ($equipos): $estado", Estilo.NEGRITA, if (n.cumple) VERDE else ROJO)
+            for (i in n.incumplimientos) {
+                hoja.texto("• ${i.regla.descripcion} — en ${i.codigos.joinToString(", ")}")
+                hoja.texto("   Exige: ${i.regla.requisito}", Estilo.SECUNDARIO)
+            }
+        }
+        val noVerificadas = reglasNoVerificadas(puntos)
+        if (noVerificadas.isNotEmpty()) {
+            hoja.espacio(4f)
+            hoja.texto(
+                "No lo verifica la app (requiere revisión a mano): " + noVerificadas.joinToString("; ") { "${it.descripcion.lowercase()} (${it.norma})" } + ".",
+                Estilo.SECUNDARIO,
+            )
+        }
+        hoja.espacio(10f)
+    }
+
+    private fun puntos(n: Int) = if (n == 1) "punto" else "puntos"
 
     private fun seccionPunto(hoja: Hoja, punto: PuntoInforme) {
         hoja.nuevaPagina()
@@ -91,6 +125,7 @@ class GeneradorInforme(private val filesDir: File) {
         for (h in punto.hallazgos) {
             val evidencia = h.capturaId?.let { "evidencia: foto ${numero[it]}" } ?: "no se vio en ninguna foto"
             hoja.texto("• [${h.regla.criticidad.name}] ${h.regla.descripcion} — ${h.regla.norma} · $evidencia")
+            hoja.texto("   Qué exige la norma: ${h.regla.requisito}", Estilo.SECUNDARIO)
         }
         hoja.espacio(10f)
 

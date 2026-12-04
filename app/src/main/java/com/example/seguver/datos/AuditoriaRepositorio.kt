@@ -3,6 +3,7 @@ package com.example.seguver.datos
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.room.withTransaction
+import com.example.seguver.conciliacion.EquipoEsperado
 import com.example.seguver.conciliacion.ResultadoConciliacion
 import com.example.seguver.datos.bd.AuditoriaEntidad
 import com.example.seguver.datos.bd.CapturaEvidenciaEntidad
@@ -71,6 +72,8 @@ data class PuntoInforme(
     val resultado: ResultadoInspeccion,
     val hallazgos: List<HallazgoInforme>,
     val fotos: List<FotoInforme>,
+    // Lo que debía haber, para saber qué reglas se evaluaron en el punto (resumen por norma del informe).
+    val esperados: List<EquipoEsperado>,
 )
 
 /** Todo lo que necesita el informe PDF de una auditoría. */
@@ -117,6 +120,7 @@ class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File
                 fotos = capturas[i.inspeccionId].orEmpty().map { c ->
                     FotoInforme(c.id, c.ruta, c.ancho, c.alto, c.fechaHora, detecciones[c.id].orEmpty().map { it.aElemento() })
                 },
+                esperados = catalogo.punto(i.codigo)?.equipos.orEmpty(),
             )
         }
         DatosInforme(auditoria.id, auditoria.fechaInicio, auditoria.fechaFin, auditoria.estado == EstadoAuditoria.CERRADA, puntos)

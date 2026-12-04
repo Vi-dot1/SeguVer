@@ -8,6 +8,7 @@ import com.example.seguver.deteccion.Deteccion
 import com.example.seguver.deteccion.Recuadro
 import com.example.seguver.procesamiento.ElementoEvaluado
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -168,5 +169,25 @@ class ConciliacionTest {
         val fotos = (10L..12L).map { captura(it, elemento(ClaseDeteccion.EXTINTOR, obstruido = true)) }
         val r = Conciliacion.conciliar(listOf(extintores(1)), fotos)
         assertEquals(listOf(Hallazgo(1, ReglaHallazgo.EXTINTOR_OBSTRUIDO, 10)), r.hallazgos)
+    }
+
+    @Test
+    fun laSenalizacionSoloSeEvaluaSiElPuntoLaExige() {
+        val conLetrero = EquipoEsperado(1, Categoria.EXTINTOR, 1, requiereSenalizacion = true)
+        val sinLetrero = conLetrero.copy(requiereSenalizacion = false)
+        assertTrue(ReglaHallazgo.EXTINTOR_SIN_SENAL in Conciliacion.reglasEvaluadas(conLetrero))
+        assertFalse(ReglaHallazgo.EXTINTOR_SIN_SENAL in Conciliacion.reglasEvaluadas(sinLetrero))
+    }
+
+    @Test
+    fun loQueLaAppNoMideNoCuentaComoEvaluado() {
+        val reglas = Categoria.entries.flatMap { Conciliacion.reglasVerificables(it) }
+        for (noMedida in listOf(ReglaHallazgo.EXTINTOR_ALTURA_FUERA_NORMA, ReglaHallazgo.BIE_ABIERTO, ReglaHallazgo.SALIDA_CON_CERRADURA)) {
+            assertFalse(noMedida.name, noMedida in reglas)
+        }
+        assertEquals(
+            listOf(ReglaHallazgo.LUZ_AUSENTE, ReglaHallazgo.LUZ_INCOMPLETO, ReglaHallazgo.LUZ_PILOTO_APAGADO),
+            Conciliacion.reglasVerificables(Categoria.LUZ_EMERGENCIA),
+        )
     }
 }

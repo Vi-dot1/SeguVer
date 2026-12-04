@@ -60,6 +60,24 @@ object Conciliacion {
         return reglas
     }
 
+    /**
+     * Las reglas que la app sabe revisar en una categoría: presencia, cantidad y las condiciones que mide reglasQueFallan.
+     * Las demás (altura del extintor, gabinete abierto, cerradura…) no se miden: el informe no puede darlas por cumplidas.
+     */
+    fun reglasVerificables(categoria: Categoria): List<ReglaHallazgo> = listOfNotNull(
+        ReglaHallazgo.ausente(categoria),
+        ReglaHallazgo.incompleto(categoria),
+        ReglaHallazgo.obstruido(categoria),
+        ReglaHallazgo.sinSenalizacion(categoria),
+        ReglaHallazgo.LUZ_PILOTO_APAGADO.takeIf { categoria == Categoria.LUZ_EMERGENCIA },
+    )
+
+    /** Las reglas que se evaluaron para un equipo esperado: la señalización solo si el punto la exige. */
+    fun reglasEvaluadas(esperado: EquipoEsperado): List<ReglaHallazgo> {
+        val senal = ReglaHallazgo.sinSenalizacion(esperado.categoria)
+        return reglasVerificables(esperado.categoria).filter { it != senal || esperado.requiereSenalizacion }
+    }
+
     // Se revisan todas las fotos: si una sola muestra el problema, hay hallazgo, sin importar el orden en que se tomaron.
     // Cada regla sale una vez por equipo esperado, con la primera foto que la muestra como evidencia.
     fun hallazgosDeCondicion(esperado: EquipoEsperado, capturas: List<CapturaEvaluada>): List<Hallazgo> {
