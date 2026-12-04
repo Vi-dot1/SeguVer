@@ -206,15 +206,23 @@ fun FilaEsperado(fila: FilaEquipo) {
     }
 }
 
-/** El texto del aviso del PDR, o null si sigue en el punto. No impide capturar: el PDR puede equivocarse por unos metros. */
+/**
+ * El texto del aviso del PDR, o null si sigue en el punto. No impide capturar: el PDR puede equivocarse por unos metros.
+ * Qué hacer depende de si hay fotos: sin fotos «Terminar punto» está desactivado, así que se indica volver con ←.
+ */
 private fun avisoAlejamiento(estado: EstadoInspeccion): String? {
     val codigo = estado.punto.codigo
-    return when (estado.alejamiento) {
-        Alejamiento.EN_EL_PUNTO -> null
-        Alejamiento.LEJOS ->
-            "Te alejaste unos ${estado.distanciaM.roundToInt()} m de $codigo. Si estás en otro punto, termina este y escanea el QR del nuevo."
-        Alejamiento.OTRO_PISO -> "Cambiaste de piso: ya no estás en $codigo. Termina este punto y escanea el QR del que tienes enfrente."
+    val dondeEstas = when (estado.alejamiento) {
+        Alejamiento.EN_EL_PUNTO -> return null
+        Alejamiento.LEJOS -> "Te alejaste unos ${estado.distanciaM.roundToInt()} m de $codigo."
+        Alejamiento.OTRO_PISO -> "Cambiaste de piso: ya no estás en $codigo."
     }
+    val queHacer = if (estado.capturas.isEmpty()) {
+        "Si estás en otro punto, vuelve con ← y escanea su QR."
+    } else {
+        "Si estás en otro punto, toca «Terminar punto» para guardar este y luego escanea el QR del nuevo."
+    }
+    return "$dondeEstas $queHacer"
 }
 
 /**
