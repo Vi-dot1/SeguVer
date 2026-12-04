@@ -173,7 +173,12 @@ class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File
             })
             viejas - capturas.map { it.ruta }.toSet()
         }
-        withContext(Dispatchers.IO) { fotosViejas.forEach { File(filesDir, it).delete() } }
+        borrarFotos(fotosViejas)
+    }
+
+    /** Borra fotos que ya no referencia la base: las reemplazadas al repetir un punto o las de una inspección descartada. */
+    suspend fun borrarFotos(rutas: Collection<String>) = withContext(Dispatchers.IO) {
+        rutas.forEach { File(filesDir, it).delete() }
     }
 
     /** Escribe la foto en JPEG y devuelve su ruta relativa. */

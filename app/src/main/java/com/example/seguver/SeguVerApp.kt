@@ -41,8 +41,8 @@ class SeguVerApp : Application() {
         sembrarCatalogo()
     }
 
-    // Vive lo mismo que la app: la siembra no depende de ninguna pantalla.
-    private val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    // Vive lo mismo que la app: para trabajo que no debe cortarse al cerrar una pantalla (la siembra, borrar fotos).
+    val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /** Carga en el catálogo los puntos de assets/seed (los del recorrido de Victor por el campus) si todavía no están. */
     private fun sembrarCatalogo() {

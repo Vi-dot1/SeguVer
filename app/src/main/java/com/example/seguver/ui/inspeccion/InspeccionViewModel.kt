@@ -203,6 +203,13 @@ class InspeccionViewModel(
 
     override fun onCleared() {
         pdr.stopTracking()
+        // Salir sin guardar (o tras un error al guardar): nada en la base apunta a estas fotos, así que nadie las borraría.
+        // viewModelScope ya está cancelado aquí; se usa el alcance de la app para que el borrado termine.
+        val estado = _estado.value ?: return
+        if (!estado.guardado && estado.capturas.isNotEmpty()) {
+            val rutas = estado.capturas.map { it.ruta }
+            app.alcance.launch { repositorio.borrarFotos(rutas) }
+        }
     }
 
     companion object {
