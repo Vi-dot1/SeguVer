@@ -15,7 +15,7 @@ import com.example.seguver.ui.prueba.PruebaPantalla
 
 /**
  * Recorrido: inicio → auditoria → escanear (QR o lista) → inspeccion → de vuelta a auditoria.
- * Desde escanear también: zona (nueva zona y su QR) → inspeccion.
+ * «Escanear QR» del inicio apila auditoria y escanear de una vez: el recorrido sigue igual desde ahí.
  * Los ViewModels leen los argumentos de la ruta ({auditoriaId}, {codigo}, metodo) con SavedStateHandle.
  */
 @Composable
@@ -26,6 +26,11 @@ fun Navegacion() {
         composable("inicio") {
             InicioPantalla(
                 onAbrirAuditoria = { id -> nav.navigate("auditoria/$id") },
+                // Al guardar el punto se vuelve a la auditoría, donde se ve el resumen y se saca el informe.
+                onEscanear = { id ->
+                    nav.navigate("auditoria/$id")
+                    nav.navigate("escanear/$id")
+                },
                 onProbarModelo = { nav.navigate("prueba") },
             )
         }
@@ -35,7 +40,7 @@ fun Navegacion() {
                 onElegirPunto = { id -> nav.navigate("escanear/$id") },
             )
         }
-        // Se saca "escanear" (y "zona") de la pila: al guardar o salir de la inspección se vuelve a la auditoría.
+        // Se saca "escanear" de la pila: al guardar o salir de la inspección se vuelve a la auditoría.
         val abrirInspeccion = { id: Long, codigo: String, metodo: MetodoAcceso ->
             nav.navigate("inspeccion/$id/$codigo?metodo=${metodo.name}") { popUpTo("escanear/{auditoriaId}") { inclusive = true } }
         }

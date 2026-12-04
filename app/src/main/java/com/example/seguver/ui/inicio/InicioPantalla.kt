@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import com.example.seguver.ui.hora
 @Composable
 fun InicioPantalla(
     onAbrirAuditoria: (Long) -> Unit,
+    onEscanear: (auditoriaId: Long) -> Unit,
     onProbarModelo: () -> Unit,
     viewModel: InicioViewModel = viewModel(factory = InicioViewModel.Factory),
 ) {
@@ -50,6 +52,8 @@ fun InicioPantalla(
             contentPadding = PaddingValues(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
+            // Lo primero que se ve: escanear el QR del punto sin pasar antes por la pantalla de la auditoría.
+            item { BotonEscanear(enCurso = estado.enCurso != null, onClick = { viewModel.abrirOCrear(onEscanear) }) }
             val enCurso = estado.enCurso
             if (enCurso != null) {
                 item { Seccion("En curso") }
@@ -60,17 +64,35 @@ fun InicioPantalla(
                 items(estado.cerradas, key = { it.id }) { TarjetaCerrada(it) }
             }
             if (enCurso == null && estado.cerradas.isEmpty()) {
-                item { Text("No hay auditorías. Empieza una con el botón de abajo.", color = Colores.TextoSecundario) }
+                item { Text("No hay auditorías. Escanea un QR o empieza una con el botón de abajo.", color = Colores.TextoSecundario) }
             }
         }
         Column(Modifier.background(Color.White).navigationBarsPadding().padding(20.dp)) {
-            Button(
+            OutlinedButton(
                 onClick = { viewModel.abrirOCrear(onAbrirAuditoria) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 shape = RoundedCornerShape(14.dp),
             ) {
                 Text(if (estado.enCurso == null) "Nueva auditoría" else "Continuar auditoría", fontSize = 16.sp)
             }
+        }
+    }
+}
+
+/** El botón grande de arriba. Si no hay auditoría en curso, abrirOCrear crea una y el punto escaneado se suma a ella. */
+@Composable
+private fun BotonEscanear(enCurso: Boolean, onClick: () -> Unit) {
+    Button(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 96.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("Escanear QR", fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text(
+                if (enCurso) "El punto se suma a la auditoría en curso" else "Empieza una auditoría con este punto",
+                fontSize = 13.sp,
+            )
         }
     }
 }
