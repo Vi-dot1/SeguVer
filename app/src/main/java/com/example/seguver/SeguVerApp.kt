@@ -2,6 +2,7 @@ package com.example.seguver
 
 import android.app.Application
 import com.example.seguver.datos.AuditoriaRepositorio
+import com.example.seguver.datos.CatalogoRepositorio
 import com.example.seguver.datos.bd.SeguVerBD
 import com.example.seguver.deteccion.DetectorYolo
 import com.example.seguver.reporte.GeneradorInforme
@@ -16,7 +17,9 @@ class SeguVerApp : Application() {
     // Una sola base para toda la app: Room recomienda no abrir dos conexiones al mismo archivo.
     private val bd: SeguVerBD by lazy { SeguVerBD.crear(this) }
 
-    val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(bd, filesDir) }
+    val catalogo: CatalogoRepositorio by lazy { CatalogoRepositorio(bd, filesDir) }
+
+    val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(bd, filesDir, catalogo) }
 
     val informes: GeneradorInforme by lazy { GeneradorInforme(filesDir) }
 

@@ -31,6 +31,9 @@ data class FilaInspeccionInforme(
     val resultado: ResultadoInspeccion,
 )
 
+/** Un punto del catálogo con el nombre de su ubicación. */
+data class FilaPunto(val id: Long, val codigo: String, val nombre: String, val ubicacion: String)
+
 @Dao
 interface AuditoriaDao {
 
@@ -100,11 +103,23 @@ interface AuditoriaDao {
     @Query("SELECT id FROM ubicacion WHERE nombre = :nombre")
     suspend fun idUbicacion(nombre: String): Long?
 
+    @Query("SELECT nombre FROM ubicacion WHERE id = :id")
+    suspend fun nombreUbicacion(id: Long): String
+
     @Insert
     suspend fun insertar(ubicacion: UbicacionEntidad): Long
 
     @Query("SELECT * FROM punto_control WHERE codigo = :codigo")
     suspend fun punto(codigo: String): PuntoControlEntidad?
+
+    @Query(
+        """SELECT p.id, p.codigo, p.zona_especifica AS nombre, u.nombre AS ubicacion
+           FROM punto_control p JOIN ubicacion u ON u.id = p.ubicacion_id ORDER BY p.codigo"""
+    )
+    fun puntos(): Flow<List<FilaPunto>>
+
+    @Query("SELECT * FROM inventario_esperado")
+    fun inventarios(): Flow<List<InventarioEsperadoEntidad>>
 
     @Insert
     suspend fun insertar(punto: PuntoControlEntidad): Long

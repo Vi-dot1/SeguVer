@@ -1,51 +1,85 @@
 package com.example.seguver.datos
 
 import com.example.seguver.conciliacion.EquipoEsperado
+import org.json.JSONArray
+import org.json.JSONException
+import org.json.JSONObject
 
 /**
- * Un punto de control y lo que debe haber en él. En la demo llega en el JSON del QR pegado en la pared.
+ * Un punto de control y lo que debe haber en él. Llega en el JSON del QR pegado en la pared, o se crea en «Nueva zona».
  * ubicacion: el edificio o sede; agrupa los puntos en la tabla ubicacion.
  */
 data class PuntoControl(
     val codigo: String,
     val nombre: String,
     val equipos: List<EquipoEsperado>,
-    val ubicacion: String = "Campus",
+    val ubicacion: String = UBICACION_POR_DEFECTO,
 ) {
     init {
+        require(codigoValido(codigo)) { "Código inválido: «$codigo»" }
         // La base guarda un renglón por punto y categoría; dos renglones de EXTINTOR se escriben como uno con cantidad 2.
         require(equipos.map { it.categoria }.toSet().size == equipos.size) { "El punto $codigo repite una categoría" }
     }
-}
 
-/**
- * Puntos de ejemplo mientras no esté la lectura del QR (`leerPunto`). Cuando esté, la pantalla de escanear
- * arma el PuntoControl desde el QR y esta lista se borra.
- */
-object PuntosDemo {
-    val lista = listOf(
-        PuntoControl(
-            "CE-01", "Control de Estudios",
-            listOf(
-                EquipoEsperado(1, Categoria.EXTINTOR, cantidad = 1, requiereSenalizacion = true),
-                EquipoEsperado(2, Categoria.ALARMA, cantidad = 1, requiereSenalizacion = false),
-            ),
-        ),
-        PuntoControl(
-            "BIB-01", "Biblioteca, entrada",
-            listOf(
-                EquipoEsperado(3, Categoria.EXTINTOR, cantidad = 1, requiereSenalizacion = true),
-                EquipoEsperado(4, Categoria.LUZ_EMERGENCIA, cantidad = 1, requiereSenalizacion = false),
-            ),
-        ),
-        PuntoControl(
-            "CAF-01", "Cafetín",
-            listOf(
-                EquipoEsperado(5, Categoria.EXTINTOR, cantidad = 1, requiereSenalizacion = true),
-                EquipoEsperado(6, Categoria.SALIDA, cantidad = 1, requiereSenalizacion = false),
-            ),
-        ),
-    )
+    /**
+     * El texto que va dentro del QR. Mismas claves que el formato de Victor (items, categoria, cantidad),
+     * más lo que necesitan la base y el informe:
+     * {"codigo":"PB-01","nombre":"Planta baja, entrada","ubicacion":"Planta baja",
+     *  "items":[{"categoria":"EXTINTOR","cantidad":1,"senalizacion":true}]}
+     */
+    fun aJson(): String {
+        val items = JSONArray()
+        for (e in equipos) {
+            items.put(
+                JSONObject()
+                    .put("categoria", e.categoria.name)
+                    .put("cantidad", e.cantidad)
+                    .put("senalizacion", e.requiereSenalizacion)
+            )
+        }
+        return JSONObject()
+            .put("codigo", codigo)
+            .put("nombre", nombre)
+            .put("ubicacion", ubicacion)
+            .put("items", items)
+            .toString()
+    }
 
-    fun buscar(codigo: String): PuntoControl? = lista.find { it.codigo == codigo }
+    companion object {
+        const val UBICACION_POR_DEFECTO = "Campus"
+
+        // El código va en la ruta de navegación (inspeccion/{auditoriaId}/{codigo}): sin espacios ni barras.
+        private val FORMATO_CODIGO = Regex("[A-Za-z0-9_-]{1,20}")
+
+        fun codigoValido(codigo: String): Boolean = FORMATO_CODIGO.matches(codigo)
+
+        /**
+         * Arma el punto desde el texto de un QR, o null si no es un QR de SeguVer válido.
+         * Todo o nada: con una categoría desconocida, una cantidad menor que 1 o una categoría repetida
+         * se rechaza el QR entero, porque un inventario a medias haría que la conciliación reporte ausencias falsas.
+         */
+        fun desdeJson(texto: String): PuntoControl? {
+            val json = try {
+                JSONObject(texto)
+            } catch (e: JSONException) {
+                return null
+            }
+            val codigo = json.optString("codigo").trim()
+            val nombre = json.optString("nombre").trim()
+            if (!codigoValido(codigo) || nombre.isEmpty()) return null
+            val items = json.optJSONArray("items") ?: return null
+            val equipos = mutableListOf<EquipoEsperado>()
+            for (i in 0 until items.length()) {
+                val item = items.optJSONObject(i) ?: return null
+                val categoria = Categoria.desdeNombre(item.optString("categoria")) ?: return null
+                val cantidad = item.optInt("cantidad", 0)
+                if (cantidad < 1) return null
+                // Los equipos se numeran 1, 2, 3…: la conciliación los distingue por ese id dentro del punto.
+                equipos += EquipoEsperado(i + 1L, categoria, cantidad, item.optBoolean("senalizacion", false))
+            }
+            if (equipos.isEmpty() || equipos.map { it.categoria }.toSet().size != equipos.size) return null
+            val ubicacion = json.optString("ubicacion").trim().ifEmpty { UBICACION_POR_DEFECTO }
+            return PuntoControl(codigo, nombre, equipos, ubicacion)
+        }
+    }
 }

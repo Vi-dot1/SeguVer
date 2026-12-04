@@ -13,6 +13,7 @@ import com.example.seguver.conciliacion.Conciliacion
 import com.example.seguver.conciliacion.EquipoEsperado
 import com.example.seguver.datos.AuditoriaRepositorio
 import com.example.seguver.datos.CapturaGuardada
+import com.example.seguver.datos.CatalogoRepositorio
 import com.example.seguver.datos.Categoria
 import com.example.seguver.datos.ClaseDeteccion
 import com.example.seguver.datos.PuntoControl
@@ -51,7 +52,7 @@ class GeneradorInformeTest {
     fun crear() {
         carpeta.deleteRecursively()
         bd = Room.inMemoryDatabaseBuilder(context, SeguVerBD::class.java).build()
-        repo = AuditoriaRepositorio(bd, carpeta)
+        repo = AuditoriaRepositorio(bd, carpeta, CatalogoRepositorio(bd, carpeta))
     }
 
     @After

@@ -10,11 +10,8 @@ import com.example.seguver.datos.bd.DeteccionModeloEntidad
 import com.example.seguver.datos.bd.EstadoAuditoria
 import com.example.seguver.datos.bd.HallazgoEntidad
 import com.example.seguver.datos.bd.InspeccionPuntoEntidad
-import com.example.seguver.datos.bd.InventarioEsperadoEntidad
 import com.example.seguver.datos.bd.MetodoAcceso
-import com.example.seguver.datos.bd.PuntoControlEntidad
 import com.example.seguver.datos.bd.SeguVerBD
-import com.example.seguver.datos.bd.UbicacionEntidad
 import com.example.seguver.deteccion.Deteccion
 import com.example.seguver.deteccion.Recuadro
 import com.example.seguver.procesamiento.ElementoEvaluado
@@ -89,7 +86,7 @@ data class DatosInforme(
  * Auditorías y fotos. Las pantallas no conocen Room: ven estas funciones y los modelos de arriba.
  * Orquesta; las decisiones (hallazgos, resultado) ya vienen hechas por la conciliación.
  */
-class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File) {
+class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File, private val catalogo: CatalogoRepositorio) {
 
     private val dao = bd.auditorias()
 
@@ -142,9 +139,9 @@ class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File
         conciliacion: ResultadoConciliacion,
     ) {
         val fotosViejas = bd.withTransaction {
-            val ubicacionId = ubicacion(punto.ubicacion)
-            dao.asignarUbicacion(auditoriaId, ubicacionId)
-            val puntoId = guardarCatalogo(punto, ubicacionId)
+            // El catálogo se actualiza con lo que trajo el QR, en la misma transacción que la inspección.
+            val puntoId = catalogo.guardar(punto)
+            dao.asignarUbicacion(auditoriaId, checkNotNull(dao.punto(punto.codigo)).ubicacionId)
             val inventarioPorCategoria = dao.inventario(puntoId).associateBy { it.categoria }
 
             val viejas = dao.rutasDeInspeccion(auditoriaId, puntoId)
@@ -173,33 +170,6 @@ class AuditoriaRepositorio(private val bd: SeguVerBD, private val filesDir: File
             viejas - capturas.map { it.ruta }.toSet()
         }
         withContext(Dispatchers.IO) { fotosViejas.forEach { File(filesDir, it).delete() } }
-    }
-
-    private suspend fun ubicacion(nombre: String): Long =
-        dao.idUbicacion(nombre) ?: dao.insertar(UbicacionEntidad(nombre = nombre, fechaCreacion = System.currentTimeMillis()))
-
-    /**
-     * El catálogo se arma con los QR: el punto y su inventario se guardan o actualizan por clave natural
-     * (codigo; punto + categoría), así conservan su id y las auditorías anteriores siguen apuntando a ellos.
-     */
-    private suspend fun guardarCatalogo(punto: PuntoControl, ubicacionId: Long): Long {
-        val existente = dao.punto(punto.codigo)
-        val puntoId = if (existente == null) {
-            dao.insertar(PuntoControlEntidad(ubicacionId = ubicacionId, codigo = punto.codigo, nombre = punto.nombre))
-        } else {
-            dao.actualizar(existente.copy(ubicacionId = ubicacionId, nombre = punto.nombre))
-            existente.id
-        }
-        val actual = dao.inventario(puntoId).associateBy { it.categoria }
-        for (e in punto.equipos) {
-            val fila = actual[e.categoria]
-            if (fila == null) {
-                dao.insertar(InventarioEsperadoEntidad(0, puntoId, e.categoria, e.cantidad, e.requiereSenalizacion))
-            } else {
-                dao.actualizar(fila.copy(cantidadEsperada = e.cantidad, requiereSenalizacion = e.requiereSenalizacion))
-            }
-        }
-        return puntoId
     }
 
     /** Escribe la foto en JPEG y devuelve su ruta relativa. */

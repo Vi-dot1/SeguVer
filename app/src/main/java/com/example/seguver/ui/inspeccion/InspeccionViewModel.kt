@@ -18,7 +18,7 @@ import com.example.seguver.conciliacion.ResultadoConciliacion
 import com.example.seguver.datos.AuditoriaRepositorio
 import com.example.seguver.datos.CapturaGuardada
 import com.example.seguver.datos.PuntoControl
-import com.example.seguver.datos.PuntosDemo
+import com.example.seguver.datos.CatalogoRepositorio
 import com.example.seguver.datos.bd.MetodoAcceso
 import com.example.seguver.deteccion.DetectorYolo
 import com.example.seguver.ui.camara.CuadroAnalizado
@@ -59,15 +59,27 @@ class InspeccionViewModel(
     guardado: SavedStateHandle,
     private val app: SeguVerApp,
     private val repositorio: AuditoriaRepositorio,
+    private val catalogo: CatalogoRepositorio,
 ) : ViewModel() {
 
     private val auditoriaId: Long = checkNotNull(guardado["auditoriaId"])
-    private val punto: PuntoControl = checkNotNull(PuntosDemo.buscar(checkNotNull(guardado["codigo"])))
+    private val codigo: String = checkNotNull(guardado["codigo"])
+
+    // QR si el punto se escaneó, CODIGO si se eligió de la lista del catálogo.
+    private val metodo = MetodoAcceso.valueOf(guardado["metodo"] ?: MetodoAcceso.CODIGO.name)
+    private lateinit var punto: PuntoControl
 
     private val inicio = System.currentTimeMillis()
 
-    private val _estado = MutableStateFlow(EstadoInspeccion(punto))
-    val estado: StateFlow<EstadoInspeccion> = _estado.asStateFlow()
+    // null mientras se lee el punto del catálogo; la pantalla muestra «Cargando…».
+    private val _estado = MutableStateFlow<EstadoInspeccion?>(null)
+    val estado: StateFlow<EstadoInspeccion?> = _estado.asStateFlow()
+
+    private val _errorCarga = MutableStateFlow<String?>(null)
+    val errorCarga: StateFlow<String?> = _errorCarga.asStateFlow()
+
+    /** Cambia el estado solo si ya se cargó el punto (antes no hay nada que cambiar). */
+    private fun cambiar(cambio: (EstadoInspeccion) -> EstadoInspeccion) = _estado.update { it?.let(cambio) }
 
     // null mientras el modelo carga: los cuadros que llegan antes se descartan.
     @Volatile
@@ -75,11 +87,19 @@ class InspeccionViewModel(
 
     init {
         viewModelScope.launch {
+            // Primero el punto: sin él no hay estado donde marcar que el modelo está listo.
+            val leido = catalogo.punto(codigo)
+            if (leido == null) {
+                _errorCarga.value = "El punto $codigo no está en el catálogo."
+                return@launch
+            }
+            punto = leido
+            _estado.value = EstadoInspeccion(leido)
             try {
                 detector = withContext(Dispatchers.Default) { app.detector }
-                _estado.update { it.copy(modeloListo = true) }
+                cambiar { it.copy(modeloListo = true) }
             } catch (e: Exception) {
-                _estado.update { it.copy(error = "No se pudo cargar el modelo: ${e.message}") }
+                cambiar { it.copy(error = "No se pudo cargar el modelo: ${e.message}") }
             }
         }
     }
@@ -90,27 +110,28 @@ class InspeccionViewModel(
             val detector = detector ?: return
             try {
                 val cuadro = detector.analizarCuadro(imagen)
-                _estado.update { it.copy(cuadro = cuadro, error = null) }
+                cambiar { it.copy(cuadro = cuadro, error = null) }
             } catch (e: Exception) {
-                _estado.update { it.copy(error = "Error al analizar: ${e.message}") }
+                cambiar { it.copy(error = "Error al analizar: ${e.message}") }
             }
         }
     }
 
     /** Guarda en disco el último cuadro analizado y recalcula el resultado con todas las fotos. */
     fun capturar() {
-        val cuadro = _estado.value.cuadro ?: return
-        if (_estado.value.capturando) return
-        _estado.update { it.copy(capturando = true) }
+        val actual = _estado.value ?: return
+        val cuadro = actual.cuadro ?: return
+        if (actual.capturando) return
+        cambiar { it.copy(capturando = true) }
         viewModelScope.launch {
             try {
                 val ruta = repositorio.guardarFoto(auditoriaId, punto.codigo, cuadro.foto)
-                _estado.update {
+                cambiar {
                     val captura = CapturaGuardada(it.capturas.size + 1L, ruta, cuadro.foto.width, cuadro.foto.height, cuadro.elementos)
                     conciliado(it.copy(capturas = it.capturas + captura, capturando = false))
                 }
             } catch (e: Exception) {
-                _estado.update { it.copy(capturando = false, error = "No se pudo guardar la foto: ${e.message}") }
+                cambiar { it.copy(capturando = false, error = "No se pudo guardar la foto: ${e.message}") }
             }
         }
     }
@@ -131,31 +152,31 @@ class InspeccionViewModel(
 
     /** Pasa al resultado del punto y carga las miniaturas que todavía no estén en memoria. */
     fun verResultado() {
-        _estado.update { it.copy(viendoResultado = true) }
+        cambiar { it.copy(viendoResultado = true) }
         viewModelScope.launch {
-            val faltan = _estado.value.capturas.filter { it.id !in _estado.value.miniaturas }
+            val actual = _estado.value ?: return@launch
+            val faltan = actual.capturas.filter { it.id !in actual.miniaturas }
             val nuevas = faltan.mapNotNull { c -> repositorio.miniatura(c.ruta)?.let { c.id to it } }
-            _estado.update { it.copy(miniaturas = it.miniaturas + nuevas) }
+            cambiar { it.copy(miniaturas = it.miniaturas + nuevas) }
         }
     }
 
     fun volverACamara() {
-        _estado.update { it.copy(viendoResultado = false) }
+        cambiar { it.copy(viendoResultado = false) }
     }
 
     fun guardar() {
-        val estado = _estado.value
+        val estado = _estado.value ?: return
         val conciliacion = estado.conciliacion ?: return
         // Un segundo toque guardaría las mismas fotos como "viejas" y el repositorio las borraría del disco.
         if (estado.guardando || estado.guardado) return
-        _estado.update { it.copy(guardando = true, errorGuardado = null) }
+        cambiar { it.copy(guardando = true, errorGuardado = null) }
         viewModelScope.launch {
             try {
-                // CODIGO: mientras no esté la lectura del QR, el punto se elige de la lista.
-                repositorio.guardarPunto(auditoriaId, punto, MetodoAcceso.CODIGO, inicio, estado.capturas, conciliacion)
-                _estado.update { it.copy(guardando = false, guardado = true) }
+                repositorio.guardarPunto(auditoriaId, punto, metodo, inicio, estado.capturas, conciliacion)
+                cambiar { it.copy(guardando = false, guardado = true) }
             } catch (e: Exception) {
-                _estado.update { it.copy(guardando = false, errorGuardado = "No se pudo guardar el punto: ${e.message}") }
+                cambiar { it.copy(guardando = false, errorGuardado = "No se pudo guardar el punto: ${e.message}") }
             }
         }
     }
@@ -164,7 +185,7 @@ class InspeccionViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as SeguVerApp
-                InspeccionViewModel(createSavedStateHandle(), app, app.auditorias)
+                InspeccionViewModel(createSavedStateHandle(), app, app.auditorias, app.catalogo)
             }
         }
     }

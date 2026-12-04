@@ -52,7 +52,9 @@ fun InspeccionPantalla(
     onGuardado: () -> Unit,
     viewModel: InspeccionViewModel = viewModel(factory = InspeccionViewModel.Factory),
 ) {
-    val estado by viewModel.estado.collectAsStateWithLifecycle()
+    val cargado by viewModel.estado.collectAsStateWithLifecycle()
+    val errorCarga by viewModel.errorCarga.collectAsStateWithLifecycle()
+    val estado = cargado ?: return Cargando(errorCarga, onVolver)
     var confirmarSalida by remember { mutableStateOf(false) }
     val salir = { if (estado.capturas.isEmpty()) onVolver() else confirmarSalida = true }
 
@@ -165,5 +167,18 @@ fun FilaEsperado(fila: FilaEquipo) {
             fontWeight = if (ok) FontWeight.Normal else FontWeight.SemiBold,
             color = if (ok) Colores.TextoSecundario else Color(0xFF9B1C12),
         )
+    }
+}
+
+/** Mientras se lee el punto del catálogo, o si no está (error ≠ null). */
+@Composable
+private fun Cargando(error: String?, onVolver: () -> Unit) {
+    Column(
+        Modifier.fillMaxSize().background(Color.Black).padding(24.dp),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(error ?: "Cargando el punto…", color = Color.White)
+        if (error != null) Button(onClick = onVolver, modifier = Modifier.padding(top = 16.dp)) { Text("Volver") }
     }
 }
