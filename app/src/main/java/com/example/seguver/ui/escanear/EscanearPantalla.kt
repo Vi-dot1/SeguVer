@@ -9,15 +9,10 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,7 +47,6 @@ import com.example.seguver.ui.texto
 fun EscanearPantalla(
     onVolver: () -> Unit,
     onPuntoElegido: (auditoriaId: Long, codigo: String, metodo: MetodoAcceso) -> Unit,
-    onNuevaZona: (auditoriaId: Long) -> Unit,
     auditoriaViewModel: AuditoriaViewModel = viewModel(factory = AuditoriaViewModel.Factory),
     viewModel: EscanearViewModel = viewModel(factory = EscanearViewModel.Factory),
 ) {
@@ -60,17 +54,12 @@ fun EscanearPantalla(
     val puntos by viewModel.puntos.collectAsStateWithLifecycle()
     val leido by viewModel.leido.collectAsStateWithLifecycle()
     val aviso by viewModel.aviso.collectAsStateWithLifecycle()
-    val conflicto by viewModel.conflicto.collectAsStateWithLifecycle()
     val auditoriaId = auditoriaViewModel.auditoriaId
 
     LaunchedEffect(leido) {
         val codigo = leido ?: return@LaunchedEffect
         viewModel.navegado()
         onPuntoElegido(auditoriaId, codigo, MetodoAcceso.QR)
-    }
-
-    conflicto?.let {
-        AvisoQrDistinto(it, onUsarQr = viewModel::usarQr, onUsarGuardado = viewModel::usarGuardado, onCancelar = viewModel::cancelarConflicto)
     }
 
     Scaffold(
@@ -89,16 +78,9 @@ fun EscanearPantalla(
                 contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 12.dp, bottom = padding.calculateBottomPadding() + 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                item {
-                    OutlinedButton(
-                        onClick = { onNuevaZona(auditoriaId) },
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(14.dp),
-                    ) { Text("Nueva zona y su QR") }
-                }
                 item { Seccion("Puntos guardados · ${puntos.size}") }
                 if (puntos.isEmpty()) {
-                    item { Text("Todavía no hay puntos: escanea un QR o crea una zona nueva.", color = Colores.TextoSecundario, fontSize = 14.sp) }
+                    item { Text("Todavía no hay puntos: escanea el QR de uno.", color = Colores.TextoSecundario, fontSize = 14.sp) }
                 }
                 items(puntos, key = { it.codigo }) { punto ->
                     val anterior = auditoria?.puntos?.find { it.codigo == punto.codigo }?.resultado
@@ -108,32 +90,6 @@ fun EscanearPantalla(
         }
     }
 }
-
-/**
- * El QR escaneado no dice lo mismo que el punto guardado: puede ser un QR viejo que quedó pegado después de editar
- * la zona, o uno nuevo que todavía no se cargó. Se muestran las dos versiones y el auditor decide cuál vale.
- */
-@Composable
-private fun AvisoQrDistinto(conflicto: Conflicto, onUsarQr: () -> Unit, onUsarGuardado: () -> Unit, onCancelar: () -> Unit) {
-    AlertDialog(
-        onDismissRequest = onCancelar,
-        title = { Text("El QR de ${conflicto.qr.codigo} no coincide con lo guardado") },
-        text = {
-            Column {
-                Text("Este QR dice:", fontWeight = FontWeight.SemiBold)
-                Text(resumen(conflicto.qr), Modifier.padding(bottom = 8.dp))
-                Text("En la app está guardado:", fontWeight = FontWeight.SemiBold)
-                Text(resumen(conflicto.guardado), Modifier.padding(bottom = 8.dp))
-                Text("Si editaste la zona hace poco, este QR puede ser el viejo: usa lo guardado y reemplaza el QR impreso.")
-            }
-        },
-        confirmButton = { TextButton(onClick = onUsarGuardado) { Text("Usar lo guardado") } },
-        dismissButton = { TextButton(onClick = onUsarQr) { Text("Actualizar con el QR") } },
-    )
-}
-
-private fun resumen(punto: PuntoControl): String =
-    "${punto.nombre} · ${punto.ubicacion}\n" + punto.equipos.joinToString("\n") { "• ${it.texto()}" }
 
 /** anterior: el resultado si el punto ya se inspeccionó en esta auditoría. */
 @Composable

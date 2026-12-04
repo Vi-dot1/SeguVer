@@ -1,6 +1,7 @@
 package com.example.seguver.deteccion
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -17,6 +18,13 @@ import org.junit.BeforeClass
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.opencv.android.OpenCVLoader
+import org.opencv.android.Utils
+import org.opencv.core.Core
+import org.opencv.core.Mat
+import org.opencv.core.Scalar
+import org.opencv.core.Size
+import org.opencv.imgproc.Imgproc
+import org.opencv.objdetect.QRCodeEncoder
 
 /**
  * Prueba la parte con OpenCV en un teléfono o emulador (en la JVM no carga): ./gradlew connectedAndroidTest
@@ -109,5 +117,27 @@ class DeteccionTest {
     fun sinEquiposNoDetectaNada() {
         assumeTrue(existe(contextoTest, "sin_equipos.jpg"))
         assertEquals(emptyList<Deteccion>(), detector.detectar(foto("sin_equipos.jpg")))
+    }
+}
+
+/**
+ * Dibuja un QR con el codificador de OpenCV, solo para probar el lector: la app no genera QR (se usan los impresos).
+ * 4 módulos de margen blanco, como piden los lectores; INTER_NEAREST agranda los módulos sin difuminarlos.
+ */
+private fun generarQr(texto: String, lado: Int = 800): Bitmap {
+    val modulos = Mat()
+    val conMargen = Mat()
+    val grande = Mat()
+    try {
+        QRCodeEncoder.create().encode(texto, modulos)
+        Core.copyMakeBorder(modulos, conMargen, 4, 4, 4, 4, Core.BORDER_CONSTANT, Scalar(255.0))
+        Imgproc.resize(conMargen, grande, Size(lado.toDouble(), lado.toDouble()), 0.0, 0.0, Imgproc.INTER_NEAREST)
+        val bitmap = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+        Utils.matToBitmap(grande, bitmap)
+        return bitmap
+    } finally {
+        modulos.release()
+        conMargen.release()
+        grande.release()
     }
 }

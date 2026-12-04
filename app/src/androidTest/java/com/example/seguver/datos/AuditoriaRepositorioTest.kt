@@ -51,7 +51,7 @@ class AuditoriaRepositorioTest {
     fun crear() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         bd = Room.inMemoryDatabaseBuilder(context, SeguVerBD::class.java).build()
-        repo = AuditoriaRepositorio(bd, context.cacheDir, CatalogoRepositorio(bd, context.cacheDir))
+        repo = AuditoriaRepositorio(bd, context.cacheDir, CatalogoRepositorio(bd))
     }
 
     @After

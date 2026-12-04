@@ -17,9 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** El QR leído trae otros datos que el mismo punto guardado (por ejemplo, un QR viejo después de editar la zona). */
-data class Conflicto(val qr: PuntoControl, val guardado: PuntoControl)
-
 /**
  * Lee el QR del punto con la cámara, lo guarda en el catálogo y avisa a la pantalla para que abra la inspección.
  * También expone los puntos ya guardados, para elegir uno sin escanear.
@@ -37,9 +34,6 @@ class EscanearViewModel(private val catalogo: CatalogoRepositorio) : ViewModel()
 
     private val _aviso = MutableStateFlow<String?>(null)
     val aviso: StateFlow<String?> = _aviso.asStateFlow()
-
-    private val _conflicto = MutableStateFlow<Conflicto?>(null)
-    val conflicto: StateFlow<Conflicto?> = _conflicto.asStateFlow()
 
     // Desde que se lee un QR válido se ignoran los cuadros siguientes (traen el mismo QR). Tras abrir la inspección
     // no se vuelve a false: la cámara sigue analizando mientras la pantalla se cierra y abriría el punto otra vez.
@@ -64,44 +58,17 @@ class EscanearViewModel(private val catalogo: CatalogoRepositorio) : ViewModel()
         if (ocupado || _leido.value != null) return
         val punto = PuntoControl.desdeJson(texto)
         if (punto == null) {
-            _aviso.value = "Este QR no lo generó SeguVer, o fue modificado. Solo valen los QR de los puntos de la app."
+            _aviso.value = "Este QR no es de un punto de SeguVer, o le falta información."
             return
         }
         ocupado = true
-        viewModelScope.launch {
-            val guardado = catalogo.punto(punto.codigo)
-            if (guardado != null && !guardado.mismosDatos(punto)) {
-                // No se pisa el catálogo sin preguntar: la pantalla muestra las dos versiones y el auditor elige.
-                _conflicto.value = Conflicto(punto, guardado)
-            } else {
-                abrir(punto, guardarEnCatalogo = guardado == null)
-            }
-        }
+        viewModelScope.launch { abrir(punto) }
     }
 
-    /** El auditor eligió el QR: se actualiza el catálogo con lo que trae. */
-    fun usarQr() {
-        val c = _conflicto.value ?: return
-        _conflicto.value = null
-        viewModelScope.launch { abrir(c.qr, guardarEnCatalogo = true) }
-    }
-
-    /** El auditor eligió lo guardado: se inspecciona con el inventario del catálogo y el QR se ignora. */
-    fun usarGuardado() {
-        val c = _conflicto.value ?: return
-        _conflicto.value = null
-        viewModelScope.launch { abrir(c.guardado, guardarEnCatalogo = false) }
-    }
-
-    /** Cerró el aviso sin elegir: se puede volver a escanear. */
-    fun cancelarConflicto() {
-        _conflicto.value = null
-        ocupado = false
-    }
-
-    private suspend fun abrir(punto: PuntoControl, guardarEnCatalogo: Boolean) {
+    /** Guarda en el catálogo lo que trae el QR (por si es un punto nuevo o cambió) y avisa a la pantalla. */
+    private suspend fun abrir(punto: PuntoControl) {
         try {
-            if (guardarEnCatalogo) catalogo.guardar(punto)
+            catalogo.guardar(punto)
             _aviso.value = null
             _leido.value = punto.codigo
         } catch (e: Exception) {

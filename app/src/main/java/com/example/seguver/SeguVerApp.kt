@@ -24,7 +24,7 @@ class SeguVerApp : Application() {
     // Una sola base para toda la app: Room recomienda no abrir dos conexiones al mismo archivo.
     private val bd: SeguVerBD by lazy { SeguVerBD.crear(this) }
 
-    val catalogo: CatalogoRepositorio by lazy { CatalogoRepositorio(bd, filesDir) }
+    val catalogo: CatalogoRepositorio by lazy { CatalogoRepositorio(bd) }
 
     val auditorias: AuditoriaRepositorio by lazy { AuditoriaRepositorio(bd, filesDir, catalogo) }
 

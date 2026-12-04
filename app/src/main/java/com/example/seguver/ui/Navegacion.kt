@@ -12,7 +12,6 @@ import com.example.seguver.ui.escanear.EscanearPantalla
 import com.example.seguver.ui.inicio.InicioPantalla
 import com.example.seguver.ui.inspeccion.InspeccionPantalla
 import com.example.seguver.ui.prueba.PruebaPantalla
-import com.example.seguver.ui.zona.NuevaZonaPantalla
 
 /**
  * Recorrido: inicio → auditoria → escanear (QR o lista) → inspeccion → de vuelta a auditoria.
@@ -44,14 +43,6 @@ fun Navegacion() {
             EscanearPantalla(
                 onVolver = { nav.popBackStack() },
                 onPuntoElegido = abrirInspeccion,
-                onNuevaZona = { id -> nav.navigate("zona/$id") },
-            )
-        }
-        composable("zona/{auditoriaId}", listOf(idAuditoria)) { entrada ->
-            val id = checkNotNull(entrada.arguments).getLong("auditoriaId")
-            NuevaZonaPantalla(
-                onVolver = { nav.popBackStack() },
-                onInspeccionar = { codigo -> abrirInspeccion(id, codigo, MetodoAcceso.CODIGO) },
             )
         }
         composable(
