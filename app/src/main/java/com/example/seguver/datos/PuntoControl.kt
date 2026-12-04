@@ -83,6 +83,26 @@ data class PuntoControl(
         }
 
         /**
+         * El número del QR impreso, que tiene el formato de Victor: {"id":6,"items":[...]}. El id es el del punto en la
+         * semilla (6 = PB-01). Los items del QR no se usan: el inventario sale del catálogo, que es el mismo.
+         * Null si el texto no es un QR de SeguVer.
+         */
+        fun idDeQr(texto: String): Int? = try {
+            JSONObject(texto.trim()).optInt("id", 0).takeIf { it > 0 }
+        } catch (e: JSONException) {
+            null
+        }
+
+        /** De la semilla: el código del punto que corresponde a cada id de QR impreso. */
+        fun codigosPorIdQr(textoSemilla: String): Map<Int, String> {
+            val lista = JSONArray(textoSemilla)
+            return (0 until lista.length()).associate { i ->
+                val punto = lista.getJSONObject(i)
+                punto.getInt("id") to punto.getString("codigo")
+            }
+        }
+
+        /**
          * La semilla del catálogo (assets/seed/puntos_control.json): una lista con el mismo formato que el QR.
          * A diferencia del QR, un punto mal escrito es un error nuestro: falla con el número del punto en vez de saltarlo.
          */

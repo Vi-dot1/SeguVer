@@ -44,12 +44,16 @@ class SeguVerApp : Application() {
     // Vive lo mismo que la app: para trabajo que no debe cortarse al cerrar una pantalla (la siembra, borrar fotos).
     val alcance = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /** Qué punto abre cada QR impreso (el "id" del QR → el código del punto en la semilla). */
+    val codigoPorIdQr: Map<Int, String> by lazy { PuntoControl.codigosPorIdQr(leerSemilla()) }
+
+    private fun leerSemilla(): String = assets.open(RUTA_SEMILLA).bufferedReader().use { it.readText() }
+
     /** Carga en el catálogo los puntos de assets/seed (los del recorrido de Victor por el campus) si todavía no están. */
     private fun sembrarCatalogo() {
         alcance.launch {
             try {
-                val texto = assets.open(RUTA_SEMILLA).bufferedReader().use { it.readText() }
-                catalogo.sembrar(PuntoControl.listaDesdeJson(texto))
+                catalogo.sembrar(PuntoControl.listaDesdeJson(leerSemilla()))
             } catch (e: Exception) {
                 Log.e("SeguVerApp", "No se pudo cargar la semilla del catálogo", e)
             }

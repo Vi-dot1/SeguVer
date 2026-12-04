@@ -15,13 +15,13 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 
 /**
  * Lee el QR del punto con la cámara, lo guarda en el catálogo y avisa a la pantalla para que abra la inspección.
  * También expone los puntos ya guardados, para elegir uno sin escanear.
  */
-class EscanearViewModel(private val catalogo: CatalogoRepositorio) : ViewModel() {
+/** codigoPorIdQr: qué punto abre cada QR impreso (ver PuntoControl.idDeQr). */
+class EscanearViewModel(catalogo: CatalogoRepositorio, private val codigoPorIdQr: Map<Int, String>) : ViewModel() {
 
     val puntos: StateFlow<List<PuntoControl>> =
         catalogo.puntos.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -56,25 +56,15 @@ class EscanearViewModel(private val catalogo: CatalogoRepositorio) : ViewModel()
     /** Qué hacer con el texto de un QR. Aparte de analizar() para probarlo sin cámara (EscanearTest). */
     fun procesar(texto: String) {
         if (ocupado || _leido.value != null) return
-        val punto = PuntoControl.desdeJson(texto)
-        if (punto == null) {
-            _aviso.value = "Este QR no es de un punto de SeguVer, o le falta información."
+        val id = PuntoControl.idDeQr(texto)
+        val codigo = id?.let { codigoPorIdQr[it] }
+        if (codigo == null) {
+            _aviso.value = if (id == null) "Este QR no es de un punto de SeguVer." else "El QR $id no corresponde a ningún punto."
             return
         }
         ocupado = true
-        viewModelScope.launch { abrir(punto) }
-    }
-
-    /** Guarda en el catálogo lo que trae el QR (por si es un punto nuevo o cambió) y avisa a la pantalla. */
-    private suspend fun abrir(punto: PuntoControl) {
-        try {
-            catalogo.guardar(punto)
-            _aviso.value = null
-            _leido.value = punto.codigo
-        } catch (e: Exception) {
-            _aviso.value = "No se pudo guardar el punto: ${e.message}"
-            ocupado = false
-        }
+        _aviso.value = null
+        _leido.value = codigo
     }
 
     fun navegado() {
@@ -83,7 +73,10 @@ class EscanearViewModel(private val catalogo: CatalogoRepositorio) : ViewModel()
 
     companion object {
         val Factory = viewModelFactory {
-            initializer { EscanearViewModel((this[APPLICATION_KEY] as SeguVerApp).catalogo) }
+            initializer {
+                val app = this[APPLICATION_KEY] as SeguVerApp
+                EscanearViewModel(app.catalogo, app.codigoPorIdQr)
+            }
         }
     }
 }

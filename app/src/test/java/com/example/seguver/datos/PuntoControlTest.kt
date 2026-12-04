@@ -64,4 +64,23 @@ class PuntoControlTest {
         )
         for (texto in malos) assertNull(texto, PuntoControl.desdeJson(texto))
     }
+
+    @Test
+    fun elIdDelQrImpresoSeLeeAunqueTraigaUnEspacioAdelante() {
+        // Textos reales de QRs.pdf (el del 4 empieza con un espacio).
+        assertEquals(6, PuntoControl.idDeQr("""{"id":6,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"EXTINTOR","cantidad":1}]}"""))
+        assertEquals(4, PuntoControl.idDeQr(""" {"id":4,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"ALARMA","cantidad":1}]}"""))
+        assertNull(PuntoControl.idDeQr("https://ejemplo.com"))
+        assertNull(PuntoControl.idDeQr("""{"codigo":"PB-01","items":[]}"""))
+        assertNull(PuntoControl.idDeQr("""{"id":0}"""))
+    }
+
+    @Test
+    fun cadaIdDeQrApuntaAUnPuntoDeLaSemilla() {
+        val codigos = PuntoControl.codigosPorIdQr(File("src/main/assets/seed/puntos_control.json").readText())
+        assertEquals((1..10).toSet(), codigos.keys)
+        assertEquals("SOT-01", codigos[1])
+        assertEquals("PB-01", codigos[6])
+        assertEquals(semilla.map { it.codigo }.toSet(), codigos.values.toSet())
+    }
 }

@@ -30,7 +30,7 @@ import org.opencv.objdetect.QRCodeEncoder
  * Prueba la parte con OpenCV en un teléfono o emulador (en la JVM no carga): ./gradlew connectedAndroidTest
  *
  * Usa el modelo de app/src/main/assets/modelo/ y las fotos de app/src/androidTest/assets/.
- * qr_prueba.png y sin_equipos.jpg todavía no existen: esos tests se saltan en vez de fallar.
+ * sin_equipos.jpg todavía no existe: ese test se salta en vez de fallar.
  */
 @RunWith(AndroidJUnit4::class)
 class DeteccionTest {
@@ -75,6 +75,13 @@ class DeteccionTest {
             val texto = lector.leer(generarQr(punto.aJson()))
             assertEquals(punto, texto?.let { PuntoControl.desdeJson(it) })
         }
+    }
+
+    // Recorte de QRs.pdf, los QR que se imprimieron: claros sobre negro. Sin invertir la imagen ningún lector lo encuentra.
+    @Test
+    fun leeElQrImpresoInvertido() {
+        val texto = LectorQr().leer(foto("qr_impreso_invertido.png"))
+        assertEquals(1, texto?.let { PuntoControl.idDeQr(it) })
     }
 
     @Test
