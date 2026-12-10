@@ -77,11 +77,8 @@ class DeteccionTest {
         }
     }
 
-    // QR del formato nuevo (claro sobre negro), generado con:
-    //   printf '1 : Pasillo del sótano\n\nEXTINTOR 1\nALARMA 1\nLUZ_EMERGENCIA 1' > qr.txt
-    //   qrencode -l H -s 10 -m 4 -o qr.png -r qr.txt
-    // y los colores invertidos (ImageOps.invert, Pillow) para que quede como los impresos.
-    // Sin invertir la imagen ningún lector lo encuentra.
+    // Copia de docs/qr/01-SOT-01.png, generada con docs/qr/generar.py y pasada a claro sobre negro
+    // (ImageOps.invert): sin invertir la imagen ningún lector la encuentra.
     @Test
     fun leeElQrImpresoInvertido() {
         val texto = LectorQr().leer(foto("qr_impreso_invertido.png"))
