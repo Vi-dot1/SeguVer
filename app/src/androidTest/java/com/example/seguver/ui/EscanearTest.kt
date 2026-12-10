@@ -26,8 +26,8 @@ class EscanearTest {
     private val app = ApplicationProvider.getApplicationContext<SeguVerApp>()
     private val catalogo = app.catalogo
 
-    // Texto real del QR impreso 6 (QRs.pdf).
-    private val qrImpreso6 = """{"id":6,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"EXTINTOR","cantidad":1},{"categoria":"SALIDA","cantidad":1}]}"""
+    // Texto del QR impreso 6: formato «id : nombre» y una línea por categoría.
+    private val qrImpreso6 = "6 : Cerca de la entrada\n\nBIE 1\nEXTINTOR 1\nSALIDA 1"
 
     // Los ViewModel se crean y se usan en el hilo principal, como en la app.
     private fun <T> enMain(accion: () -> T): T = runBlocking { withContext(Dispatchers.Main) { accion() } }
@@ -44,7 +44,7 @@ class EscanearTest {
     @Test
     fun unIdQueNoEstaEnLaSemillaAvisaYNoAbreNada() = runBlocking {
         val vm = enMain { EscanearViewModel(catalogo, app.codigoPorIdQr) }
-        enMain { vm.procesar("""{"id":99,"items":[]}""") }
+        enMain { vm.procesar("99 : Pasillo inexistente\n\nBIE 1") }
         delay(500)
         assertNull(vm.leido.value)
         assertEquals("El QR 99 no corresponde a ningún punto.", vm.aviso.value)

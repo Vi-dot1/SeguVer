@@ -33,6 +33,28 @@ class PuntoControlTest {
     }
 
     @Test
+    fun elIdDelQrImpresoSeLeeAunqueTraigaUnEspacioAdelante() {
+        // Formato impreso: «id : nombre» y, debajo, una línea por categoría. Del nombre no se usa nada.
+        assertEquals(6, PuntoControl.idDeQr("6 : Pasillo del sótano\n\nBIE 1\nEXTINTOR 1\nSALIDA 1"))
+        assertEquals(4, PuntoControl.idDeQr(" 4 : Entrecamino superior\r\n\r\nBIE 1\r\nALARMA 1"))
+        assertNull(PuntoControl.idDeQr("https://ejemplo.com"))
+        assertNull(PuntoControl.idDeQr("PB-01 : 6\n\nBIE 1")) // el id va primero
+        assertNull(PuntoControl.idDeQr("0 : PB-01\n\nBIE 1")) // el id 0 no existe
+        assertNull(PuntoControl.idDeQr("""{"id":6,"items":[]}""")) // formato viejo (JSON)
+    }
+
+    @Test
+    fun cadaIdDeQrApuntaAUnPuntoDeLaSemilla() {
+        val codigos = PuntoControl.codigosPorIdQr(File("src/main/assets/seed/puntos_control.json").readText())
+        assertEquals((1..10).toSet(), codigos.keys)
+        assertEquals("SOT-01", codigos[1])
+        assertEquals("PB-01", codigos[6])
+        assertEquals(semilla.map { it.codigo }.toSet(), codigos.values.toSet())
+    }
+
+    // DEPRECATED: Las funciones en PuntoDeControl para JSON ya no se usan, mantenidas en codigo por si acaso
+
+    @Test
     fun losPuntosDeLaSemillaVanYVuelvenPorElJsonSinCambios() {
         for (punto in semilla) assertEquals(punto, PuntoControl.desdeJson(punto.aJson()))
     }
@@ -63,24 +85,5 @@ class PuntoControlTest {
             """{"codigo":"A1","nombre":"X","items":[{"categoria":"EXTINTOR","cantidad":1},{"categoria":"EXTINTOR","cantidad":1}]}""",
         )
         for (texto in malos) assertNull(texto, PuntoControl.desdeJson(texto))
-    }
-
-    @Test
-    fun elIdDelQrImpresoSeLeeAunqueTraigaUnEspacioAdelante() {
-        // Textos reales de QRs.pdf (el del 4 empieza con un espacio).
-        assertEquals(6, PuntoControl.idDeQr("""{"id":6,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"EXTINTOR","cantidad":1}]}"""))
-        assertEquals(4, PuntoControl.idDeQr(""" {"id":4,"items":[{"categoria":"BIE","cantidad":1},{"categoria":"ALARMA","cantidad":1}]}"""))
-        assertNull(PuntoControl.idDeQr("https://ejemplo.com"))
-        assertNull(PuntoControl.idDeQr("""{"codigo":"PB-01","items":[]}"""))
-        assertNull(PuntoControl.idDeQr("""{"id":0}"""))
-    }
-
-    @Test
-    fun cadaIdDeQrApuntaAUnPuntoDeLaSemilla() {
-        val codigos = PuntoControl.codigosPorIdQr(File("src/main/assets/seed/puntos_control.json").readText())
-        assertEquals((1..10).toSet(), codigos.keys)
-        assertEquals("SOT-01", codigos[1])
-        assertEquals("PB-01", codigos[6])
-        assertEquals(semilla.map { it.codigo }.toSet(), codigos.values.toSet())
     }
 }
